@@ -14,7 +14,7 @@ final class MigrationTest extends TestCase
         parent::setUp();
         config([
             'app.key' => 'base64:' . base64_encode(str_repeat('R', 32)),
-            'tapin.dashboard_password' => 'test-only-password',
+            'tapin.dashboard_password' => 's3',
             'tapin.dashboard_user' => 'admin',
             'tapin.database_key' => str_repeat('11', 32),
         ]);
@@ -26,7 +26,7 @@ final class MigrationTest extends TestCase
         $this->get('/postal')->assertRedirect(rtrim(config('app.url'), '/') . '/');
         $this->get('/api/post/profiles')->assertUnauthorized()->assertJsonStructure(['error']);
         $this->post('/', ['username' => 'admin', 'password' => 'wrong'])->assertUnauthorized();
-        $this->post('/', ['username' => 'admin', 'password' => 'test-only-password'])->assertStatus(303);
+        $this->post('/', ['username' => 'admin', 'password' => 's3'])->assertStatus(303);
         $this->get('/')->assertOk()->assertSee('گزارش‌گیری مالی')->assertSee('تست API تاپین');
         $this->get('/postal')->assertOk()->assertSee('data-section="postal"', false);
         $this->get('/woocommerce')->assertOk()->assertSee('data-section="woocommerce"', false);

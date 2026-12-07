@@ -15,8 +15,8 @@ final class DashboardAccess
         $password = config('tapin.dashboard_password');
         if ($password === '') return null;
         $user = config('tapin.dashboard_user');
-        if ($user === '' || strlen($password) < 12) {
-            throw new AppError(500, 'برای فعال کردن ورود، نام کاربری و رمز حداقل ۱۲ کاراکتری تنظیم کنید.');
+        if ($user === '') {
+            throw new AppError(500, 'برای فعال کردن ورود، نام کاربری داشبورد را تنظیم کنید.');
         }
         return hash_hmac('sha256', $user, $password);
     }
