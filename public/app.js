@@ -497,7 +497,7 @@ function connectionPanel(service, onChange) {
     .catch(error => report(message, error.message, 'error'))
     .finally(() => { picker.disabled = false; });
   return {
-    panel, form, actions, payload, busy,
+    panel, form, actions, payload, busy, ready,
     async openProfile(profile) {
       await ready;
       if (!profiles.some(item => item.id === profile.id)) await refresh(selectedId);
@@ -909,6 +909,10 @@ function wooView(view) {
     });
   }, 'primary');
   const orderCreation = wooOrderForm(connection);
+  run.disabled = orderCreation.open.disabled = true;
+  void connection.ready.then(() => {
+    run.disabled = orderCreation.open.disabled = false;
+  });
   orderHead.append(orderCreation.open);
   const limitField = field('تعداد سفارش', limit);
   limitField.className = 'connection-test-limit';
@@ -1200,11 +1204,12 @@ function shippingView(service, view) {
     if (!queue.length) return;
     running = true;
     runSafe.disabled = true;
-    const context = connection.payload();
     const timeout = requestTimeout;
     let successful = 0;
     let skipped = 0;
     try {
+      await connection.ready;
+      const context = connection.payload();
       for (const [index, card] of queue.entries()) {
         report(queueStatus, number.format(index + 1) + ' / ' + number.format(queue.length) + ' · ' + card.endpoint.title);
         const result = await card.send(context, timeout);
@@ -1253,10 +1258,12 @@ function shippingView(service, view) {
     open.target = '_blank';
     open.rel = 'noreferrer noopener';
     open.hidden = true;
-    async function send(context = connection.payload(), timeout = requestTimeout) {
+    async function send(context, timeout = requestTimeout) {
       if (sendButton.disabled) return null;
       sendButton.disabled = true;
       try {
+        await connection.ready;
+        context ??= connection.payload();
         const body = await editor?.bodyFor(draftScope(context.profileId));
         telemetry.start(timeout);
         report(message, '');
@@ -1319,6 +1326,8 @@ function shippingView(service, view) {
 }
 
 const views = new Map();
+const section = document.body.dataset.section;
+const activeServices = section === 'woocommerce' ? ['woo'] : ['post', 'tipax', 'rail'];
 const nav = byId('nav');
 function show(service) {
   const config = services[service];
@@ -1344,7 +1353,8 @@ function show(service) {
   }
   return connection;
 }
-for (const [service, config] of Object.entries(services)) {
+for (const service of activeServices) {
+  const config = services[service];
   const tab = button(config.title, () => { location.hash = service; });
   tab.dataset.service = service;
   const icon = serviceIcon(config, 'nav-icon');
@@ -1411,6 +1421,13 @@ directoryButton.addEventListener('click', async () => {
         for (const profile of result.value) {
           group.append(button(profile.name, async () => {
             try {
+              if (!activeServices.includes(service)) {
+                const destination = new URL(service === 'woo' ? document.body.dataset.woocommerce : document.body.dataset.postal);
+                destination.searchParams.set('profile', String(profile.id));
+                destination.hash = service;
+                location.href = destination.href;
+                return;
+              }
               const connection = show(service);
               location.hash = service;
               await connection.openProfile(profile);
@@ -1433,7 +1450,15 @@ directoryButton.addEventListener('click', async () => {
 });
 function selectService() {
   const service = location.hash.slice(1);
-  show(Object.hasOwn(services, service) ? service : 'woo');
+  return show(activeServices.includes(service) ? service : activeServices[0]);
 }
 window.addEventListener('hashchange', selectService);
-selectService();
+const connection = selectService();
+const profileId = Number(new URLSearchParams(location.search).get('profile'));
+if (Number.isSafeInteger(profileId) && profileId > 0) {
+  connection.openProfile({ id: profileId }).catch(error => {
+    const message = status();
+    report(message, error.message, 'error');
+    connection.panel.append(message);
+  });
+}
