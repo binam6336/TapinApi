@@ -1,0 +1,53 @@
+<?php
+declare(strict_types=1);
+
+$source = $argv[1] ?? '';
+$original = realpath($source . '/vendor/autoload.php');
+if ($source === '' || $original === false) {
+    fwrite(STDERR, "Pass the read-only Gozaresh checkout path.\n");
+    exit(2);
+}
+$target = dirname(__DIR__) . '/vendor/autoload.php';
+$fixture = __DIR__ . '/fixtures/financial.php';
+$directory = sys_get_temp_dir() . '/tapin-parity-' . bin2hex(random_bytes(12));
+mkdir($directory, 0700);
+
+function runEngine(string $fixture, string $autoload, string $directory, string $action): string
+{
+    $process = proc_open([PHP_BINARY, $fixture, $autoload, $directory, $action],
+        [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => STDERR], $pipes);
+    if (!is_resource($process)) throw new RuntimeException('Unable to run the financial fixture.');
+    $output = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    if (proc_close($process) !== 0) throw new RuntimeException('The financial fixture failed.');
+    return $output;
+}
+
+try {
+    runEngine($fixture, $original, $directory, 'generate');
+    $before = json_decode(runEngine($fixture, $original, $directory, 'compare'), true, flags: JSON_THROW_ON_ERROR);
+    $after = json_decode(runEngine($fixture, $target, $directory, 'compare'), true, flags: JSON_THROW_ON_ERROR);
+    if ($before !== $after) {
+        foreach ($before as $format => $sections) {
+            foreach ($sections as $section => $expected) {
+                if ($expected !== ($after[$format][$section] ?? null)) fwrite(STDERR, "Mismatch: $format/$section\n");
+            }
+        }
+        exit(1);
+    }
+    $originalResult = $before['xlsx']['result'];
+    $report = [
+        'orders' => $originalResult['count'], 'charges' => $originalResult['chargeCount'],
+        'skipped' => count($originalResult['skipped']), 'warnings' => count($originalResult['warnings']),
+        'errors' => count($originalResult['errors']), 'events' => array_sum(array_map(
+            static fn ($row) => count($row['events']), $originalResult['details'])),
+        'tapin_fees' => array_sum(array_map(static fn ($row) => $row['metrics']['tapin'] ?? 0, $originalResult['details'])),
+        'credit' => $originalResult['credit'], 'debit' => $originalResult['debit'],
+        'balance' => $originalResult['balance'], 'totals' => $originalResult['totals'],
+    ];
+    echo "XLS and XLSX: results, filters, rows, events, and three Excel exports match exactly.\n",
+        json_encode($report, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), PHP_EOL;
+} finally {
+    foreach (glob($directory . '/*') as $path) unlink($path);
+    rmdir($directory);
+}

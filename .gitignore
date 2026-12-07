@@ -5,3 +5,6 @@ node_modules/
 data/
 *.sqlite
 *.sqlite-*
+/vendor/
+/public/build/
+/.phpunit.result.cache

@@ -1,7 +1,8 @@
 DirectoryIndex index.php
 RewriteEngine On
 RewriteRule (^|/)\. - [F,END]
-RewriteRule ^wordpress(?:/|$) - [F,END]
-RewriteRule ^(?:tester\.php|public/login\.php)$ - [F,END]
+RewriteRule ^(?:vendor|app|bootstrap|config|database|resources|routes|storage|tests|modules|wordpress|public)(?:/|$) - [F,END,NC]
+RewriteRule ^(?:artisan|composer\.(?:json|lock)|package(?:-lock)?\.json|phpunit\.xml|README\.md)$ - [F,END,NC]
 RewriteRule ^index\.php$ - [L]
+RewriteRule ^((?:app\.js|catalog\.json|style\.css|favicon\.svg|post\.svg|tipax\.svg|rail\.svg)|finance/(?:filter\.js|upload\.js|style\.css))$ public/$1 [END]
 RewriteRule ^ index.php [END]

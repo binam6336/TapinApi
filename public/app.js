@@ -1319,6 +1319,8 @@ function shippingView(service, view) {
 }
 
 const views = new Map();
+const section = document.body.dataset.section;
+const activeServices = section === 'woocommerce' ? ['woo'] : ['post', 'tipax', 'rail'];
 const nav = byId('nav');
 function show(service) {
   const config = services[service];
@@ -1344,7 +1346,8 @@ function show(service) {
   }
   return connection;
 }
-for (const [service, config] of Object.entries(services)) {
+for (const service of activeServices) {
+  const config = services[service];
   const tab = button(config.title, () => { location.hash = service; });
   tab.dataset.service = service;
   const icon = serviceIcon(config, 'nav-icon');
@@ -1411,6 +1414,13 @@ directoryButton.addEventListener('click', async () => {
         for (const profile of result.value) {
           group.append(button(profile.name, async () => {
             try {
+              if (!activeServices.includes(service)) {
+                const destination = new URL(service === 'woo' ? document.body.dataset.woocommerce : document.body.dataset.postal);
+                destination.searchParams.set('profile', String(profile.id));
+                destination.hash = service;
+                location.href = destination.href;
+                return;
+              }
               const connection = show(service);
               location.hash = service;
               await connection.openProfile(profile);
@@ -1433,7 +1443,15 @@ directoryButton.addEventListener('click', async () => {
 });
 function selectService() {
   const service = location.hash.slice(1);
-  show(Object.hasOwn(services, service) ? service : 'woo');
+  return show(activeServices.includes(service) ? service : activeServices[0]);
 }
 window.addEventListener('hashchange', selectService);
-selectService();
+const connection = selectService();
+const profileId = Number(new URLSearchParams(location.search).get('profile'));
+if (Number.isSafeInteger(profileId) && profileId > 0) {
+  connection.openProfile({ id: profileId }).catch(error => {
+    const message = status();
+    report(message, error.message, 'error');
+    connection.panel.append(message);
+  });
+}
