@@ -14,11 +14,14 @@ final class ConnectionStore
         private CredentialCipher $cipher,
         private ShippingCatalog $catalog,
         private ApiInput $input,
+        private ConnectionSchema $schema,
     ) {}
 
     public function pdo(): PDO
     {
-        return DB::connection()->getPdo();
+        $database = DB::connection();
+        $this->schema->ensure($database);
+        return $database->getPdo();
     }
 
     public function query(PDO $db, string $sql, array $params): PDOStatement {
