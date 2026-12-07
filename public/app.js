@@ -497,7 +497,7 @@ function connectionPanel(service, onChange) {
     .catch(error => report(message, error.message, 'error'))
     .finally(() => { picker.disabled = false; });
   return {
-    panel, form, actions, payload, busy,
+    panel, form, actions, payload, busy, ready,
     async openProfile(profile) {
       await ready;
       if (!profiles.some(item => item.id === profile.id)) await refresh(selectedId);
@@ -909,6 +909,10 @@ function wooView(view) {
     });
   }, 'primary');
   const orderCreation = wooOrderForm(connection);
+  run.disabled = orderCreation.open.disabled = true;
+  void connection.ready.then(() => {
+    run.disabled = orderCreation.open.disabled = false;
+  });
   orderHead.append(orderCreation.open);
   const limitField = field('تعداد سفارش', limit);
   limitField.className = 'connection-test-limit';
@@ -1200,11 +1204,12 @@ function shippingView(service, view) {
     if (!queue.length) return;
     running = true;
     runSafe.disabled = true;
-    const context = connection.payload();
     const timeout = requestTimeout;
     let successful = 0;
     let skipped = 0;
     try {
+      await connection.ready;
+      const context = connection.payload();
       for (const [index, card] of queue.entries()) {
         report(queueStatus, number.format(index + 1) + ' / ' + number.format(queue.length) + ' · ' + card.endpoint.title);
         const result = await card.send(context, timeout);
@@ -1253,10 +1258,12 @@ function shippingView(service, view) {
     open.target = '_blank';
     open.rel = 'noreferrer noopener';
     open.hidden = true;
-    async function send(context = connection.payload(), timeout = requestTimeout) {
+    async function send(context, timeout = requestTimeout) {
       if (sendButton.disabled) return null;
       sendButton.disabled = true;
       try {
+        await connection.ready;
+        context ??= connection.payload();
         const body = await editor?.bodyFor(draftScope(context.profileId));
         telemetry.start(timeout);
         report(message, '');

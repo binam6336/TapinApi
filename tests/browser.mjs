@@ -35,6 +35,12 @@ try {
     await page.route('**/api/woo/run', route => route.fulfill({
       json: { scope: 'read', host: 'shop.example.test', orders: [{ id: 12, number: 'W12', status: 'completed' }] },
     }));
+    let releaseProfiles;
+    const profilesReady = new Promise(resolve => { releaseProfiles = resolve; });
+    await page.route('**/api/woo/profiles', async route => {
+      await profilesReady;
+      await route.continue();
+    }, { times: 1 });
     await page.route('**/api/woo/details', route => route.fulfill({
       json: { version: '10.0', wp_version: '6.9', php_version: '8.4', wp_memory_limit: 256 * 1024 * 1024, https: true },
     }));
@@ -68,7 +74,10 @@ try {
     await card('بررسی ووکامرس').click();
     await page.getByRole('heading', { name: 'ووکامرس', exact: true }).waitFor(waits);
     assert.equal(await page.getByRole('button', { name: 'پست', exact: true }).count(), 0);
-    await page.getByRole('button', { name: 'تست و دریافت سفارش‌ها' }).click();
+    const wooTest = page.getByRole('button', { name: 'تست و دریافت سفارش‌ها' });
+    assert.equal(await wooTest.isDisabled(), true);
+    releaseProfiles();
+    await wooTest.click();
     await page.getByText('سفارش W12', { exact: false }).waitFor(waits);
     await page.getByRole('button', { name: 'جزئیات بیشتر' }).click();
     const details = page.getByRole('dialog', { name: 'جزئیات فروشگاه' });
