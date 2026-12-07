@@ -7,6 +7,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -16,7 +17,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: ['api/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontReport([AppError::class]);
+        $exceptions->report(function (AppError $error) {
+            if ($error->getCode() === 500) {
+                Log::error($error->getMessage());
+            }
+            return false;
+        });
         $exceptions->render(function (AppError $error, Request $request) {
             return response()->json(['error' => $error->getMessage()], $error->getCode(), [], JSON_INVALID_UTF8_SUBSTITUTE);
         });
