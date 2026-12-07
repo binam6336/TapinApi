@@ -358,7 +358,7 @@ function connectionEditor(service, onSave, onTemporary, onRemove) {
 
 function connectionPanel(service, onChange) {
   const config = services[service];
-  const panel = node('section', '', 'panel');
+  const panel = node('section', '', 'panel connection-panel');
   const form = node('form');
   form.autocomplete = 'off';
   const heading = node('h2', 'اطلاعات اتصال');
@@ -805,7 +805,7 @@ function wooOrderForm(connection) {
 
 function wooView(view) {
   const idle = 'پس از اتصال، سفارش‌ها اینجا نمایش داده می‌شوند.';
-  const scopePanel = node('section', '', 'panel');
+  const scopePanel = node('section', '', 'panel scope-panel');
   const scope = node('strong', 'بررسی نشده', 'scope');
   const note = status('نتیجه بررسی دسترسی اینجا نمایش داده می‌شود.');
   const orderPanel = node('section', '', 'panel full');
@@ -1126,7 +1126,9 @@ function responseViewer(label = 'پاسخ سرویس') {
   search.append(input, previous, next, count);
   toolbar.append(copy, searchButton);
   copy.disabled = searchButton.disabled = true;
-  panel.append(node('div', label, 'response-label'), toolbar, search, output, copyStatus);
+  const heading = node('div', '', 'response-heading');
+  heading.append(node('div', label, 'response-label'), toolbar);
+  panel.append(heading, search, output, copyStatus);
 
   return {
     panel,
@@ -1162,8 +1164,8 @@ function shippingView(service, view) {
     resetAll.disabled = currentScope.resetting;
   }
   const connection = connectionPanel(service, selectDraftScope);
-  const tools = node('section', '', 'panel');
-  const list = node('section', '', 'panel full');
+  const tools = node('section', '', 'panel test-tools');
+  const list = node('section', '', 'panel full endpoint-list');
   const heading = node('div', '', 'topline');
   const count = node('span', '', 'badge');
   heading.append(node('h2', 'مسیرهای API'), count);
@@ -1172,7 +1174,7 @@ function shippingView(service, view) {
   search.type = 'search';
   search.placeholder = 'نام یا آدرس مسیر';
   const queueStatus = status();
-  const runSafe = button('اجرای گروهی مسیرهای بدون تغییر', () => runQueue());
+  const runSafe = button('اجرای گروهی مسیرهای بدون تغییر', () => runQueue(), 'secondary');
   tools.append(node('h2', 'ابزار تست'), field('جستجوی مسیر', search), node('div', '', 'actions'), queueStatus);
   const resetStatus = status();
   const resetAll = button('بازنشانی همه درخواست‌ها', async () => {
@@ -1194,7 +1196,7 @@ function shippingView(service, view) {
       for (const card of cards) card.editor?.resume(scope, success);
       resetAll.disabled = currentScope.resetting;
     }
-  });
+  }, 'danger secondary');
   tools.querySelector('.actions').append(runSafe, resetAll);
   tools.append(resetStatus);
 
@@ -1229,17 +1231,19 @@ function shippingView(service, view) {
       group = node('h3', endpoint.group);
       list.append(group);
     }
-    const entry = node('details');
+    const entry = node('details', '', 'endpoint');
     const summary = node('summary');
     const title = node('span', '', 'endpoint-title');
-    title.append(node('span', endpoint.method, 'method'), node('strong', endpoint.title));
+    const method = node('span', endpoint.method, 'method');
+    method.dataset.method = endpoint.method;
+    title.append(method, node('strong', endpoint.title));
     if (endpoint.danger) title.append(node('small', 'تغییر داده', 'danger'));
     summary.append(title);
     const telemetry = requestTelemetry();
     summary.append(telemetry.element);
     const path = node('code', endpoint.url);
     path.dir = 'ltr';
-    const actions = node('div', '', 'actions');
+    const actions = node('div', '', 'actions endpoint-actions');
     const response = responseViewer();
     const split = node('div', '', 'split');
     const request = node('textarea');
@@ -1299,7 +1303,7 @@ function shippingView(service, view) {
     actions.append(open);
     entry.append(summary, path);
     if (endpoint.note) entry.append(node('p', endpoint.note, 'muted'));
-    entry.append(split, actions, message);
+    entry.append(actions, message, split);
     list.append(entry);
     cards.push({ endpoint, entry, group, send, editor });
   }
@@ -1335,7 +1339,7 @@ function show(service) {
     if (tab.dataset.service === service) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
-  document.documentElement.style.setProperty('--accent', config.color);
+  document.documentElement.style.setProperty('--service-accent', config.color);
   byId('service-title').textContent = config.title;
   byId('service-description').textContent = config.description;
   byId('hero-icon').replaceChildren(serviceIcon(config, 'hero-service-icon'));

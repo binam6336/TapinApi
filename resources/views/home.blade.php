@@ -1,21 +1,31 @@
 @extends('layouts.dashboard', ['section' => 'home', 'title' => 'داشبورد'])
 @section('content')
-<header class="hero"><div><p class="eyebrow">سامانه داخلی تاپین</p><h1>داشبورد</h1></div></header>
-<div class="home-cards">
-  <a class="panel home-card" href="{{ route('postal') }}">
-    <img src="{{ asset('post.svg') }}" alt="" width="44" height="44">
-    <h2>تست API تاپین</h2>
-    <p>ارسال درخواست‌های پست، تیپاکس و قطاربار.</p>
-  </a>
-  <a class="panel home-card" href="{{ route('woocommerce') }}">
-    <span class="home-icon" aria-hidden="true">W</span>
-    <h2>بررسی ووکامرس</h2>
-    <p>تست اتصال فروشگاه، بررسی وضعیت و مدیریت سفارش‌ها.</p>
-  </a>
-  <a class="panel home-card" href="{{ route('financial.index') }}">
-    <span class="home-icon" aria-hidden="true">∑</span>
-    <h2>گزارش‌گیری مالی</h2>
-    <p>مغایرت‌گیری کیف پول و دریافت گزارش Excel.</p>
-  </a>
-</div>
+<header class="hero home-hero">
+  <div class="hero-copy">
+    <h1>داشبورد تاپین</h1>
+    <p>تست سرویس‌های ارسال، بررسی فروشگاه و گزارش‌های مالی</p>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <i class="orbit orbit-outer"></i><i class="orbit orbit-inner"></i>
+    <div class="art-center"><img src="{{ asset('favicon.svg') }}" alt=""></div>
+    <span class="art-node art-node-post">@include('partials.icon', ['icon' => 'postal'])</span>
+    <span class="art-node art-node-store">@include('partials.icon', ['icon' => 'woocommerce'])</span>
+    <span class="art-node art-node-report">@include('partials.icon', ['icon' => 'financial'])</span>
+  </div>
+</header>
+<nav class="home-cards" aria-label="ابزارها">
+  @foreach ([
+    ['postal', 'postal', 'تست API تاپین', 'تست درخواست‌های پست، تیپاکس و قطاربار'],
+    ['woocommerce', 'woocommerce', 'بررسی ووکامرس', 'بررسی اتصال فروشگاه و مدیریت سفارش‌ها'],
+    ['financial.index', 'financial', 'گزارش‌گیری مالی', 'مغایرت‌گیری کیف پول و دریافت گزارش Excel'],
+  ] as [$route, $icon, $label, $description])
+    <a class="panel home-card home-card-{{ $icon }}" href="{{ route($route) }}">
+      <div class="card-top">
+        <span class="home-icon">@include('partials.icon', ['icon' => $icon])</span>
+        <span class="card-arrow">@include('partials.icon', ['icon' => 'arrow'])</span>
+      </div>
+      <div><h2>{{ $label }}</h2><p>{{ $description }}</p></div>
+    </a>
+  @endforeach
+</nav>
 @endsection

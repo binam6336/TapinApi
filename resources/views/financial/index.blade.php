@@ -4,12 +4,15 @@ require_once resource_path('views/financial/format.php');
 ?>
 @extends('layouts.dashboard', ['section' => 'financial', 'title' => 'گزارش‌گیری مالی'])
 @push('head')
-<link rel="stylesheet" href="{{ asset('finance/style.css') }}">
+<link rel="stylesheet" href="{{ asset('finance/style.css') }}?v=2">
 <script src="{{ asset('finance/filter.js') }}" defer></script>
 <script src="{{ asset('finance/upload.js') }}" defer></script>
 @endpush
 @section('content')
-<header class="hero"><div><p class="eyebrow">گزارش‌گیری مالی</p><h1>مغایرت‌گیری کیف پول تاپین</h1></div></header>
+<header class="hero service-hero financial-hero">
+  <div class="hero-copy"><p class="eyebrow">گزارش‌گیری مالی</p><h1>مغایرت‌گیری کیف پول تاپین</h1></div>
+  <div class="hero-mark" aria-hidden="true">@include('partials.icon', ['icon' => 'financial'])</div>
+</header>
 <div class="financial">
   <form method="post" action="<?= e(route('financial.index')) ?>" enctype="multipart/form-data" class="panel" id="reconciliation-form" data-upload="<?= e(route('financial.upload')) ?>" data-process="<?= e(route('financial.process')) ?>">
     <?= csrf_field() ?>
@@ -25,7 +28,7 @@ require_once resource_path('views/financial/format.php');
         </label>
       <?php endforeach; ?>
     </div>
-    <button type="submit">محاسبه</button>
+    <button type="submit" class="primary">محاسبه</button>
     <p id="upload-status" role="status" hidden></p>
     <progress id="upload-progress" max="1" value="0" aria-label="پیشرفت آپلود" hidden></progress>
     <p id="upload-error" class="alert" role="alert" hidden></p>
