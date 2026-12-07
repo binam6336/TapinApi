@@ -14,7 +14,7 @@ use Tapin\Workbook;
 [$script, $autoload, $directory, $action] = $argv;
 require $autoload;
 $manual = ['expense' => '۲۰٬۰۰۰', 'positive' => '15,000', 'subscription' => '5,000'];
-if ($action === 'generate') {
+if (in_array($action, ['generate', 'generate-legacy-parity'], true)) {
     $orders = new Spreadsheet();
     $sheet = $orders->getActiveSheet();
     foreach (['E'=>'تاریخ ثبت', 'H'=>'بارکد', 'I'=>'روش پرداخت', 'R'=>'مبلغ کالا، خدمات و حق ثبت', 'S'=>'هزینه ارسال',
@@ -25,7 +25,7 @@ if ($action === 'generate') {
     $cases = [
         ['I'=>'آنلاین', 'X'=>'آماده به ارسال'],
         ['I'=>'پرداخت در محل', 'X'=>'تسویه مدیر مالی'],
-        ['I'=>'پرداخت در محل', 'X'=>'تسویه مدیر مالی', 'W'=>900],
+        ['I'=>'پرداخت در محل', 'X'=>'تسویه مدیر مالی', 'W'=>$action === 'generate-legacy-parity' ? 0 : 900],
         ['I'=>'ارسال رایگان', 'X'=>'تسویه مدیر مالی', 'V'=>580000],
         ['I'=>'پس کرایه', 'X'=>'برگشتی'],
         ['I'=>'پس کرایه', 'X'=>'تسویه مدیر مالی'],

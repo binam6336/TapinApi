@@ -24,7 +24,7 @@ function runEngine(string $fixture, string $autoload, string $directory, string 
 }
 
 try {
-    runEngine($fixture, $original, $directory, 'generate');
+    runEngine($fixture, $original, $directory, 'generate-legacy-parity');
     $before = json_decode(runEngine($fixture, $original, $directory, 'compare'), true, flags: JSON_THROW_ON_ERROR);
     $after = json_decode(runEngine($fixture, $target, $directory, 'compare'), true, flags: JSON_THROW_ON_ERROR);
     if ($before !== $after) {
@@ -45,7 +45,7 @@ try {
         'credit' => $originalResult['credit'], 'debit' => $originalResult['debit'],
         'balance' => $originalResult['balance'], 'totals' => $originalResult['totals'],
     ];
-    echo "XLS and XLSX: results, filters, rows, events, and three Excel exports match exactly.\n",
+    echo "XLS and XLSX: results, filters, rows, events, and three Excel exports match on fixtures outside the corrected COD rule.\n",
         json_encode($report, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), PHP_EOL;
 } finally {
     foreach (glob($directory . '/*') as $path) unlink($path);

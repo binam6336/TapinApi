@@ -120,12 +120,21 @@ final class OrderRules
                 if ($settled && $zeroPrepayment) {
                     $events[] = self::event('refund', 1, $metrics['deducted'], 'برگشت کسر اولیه هنگام تسویه');
                 }
-                $goods = $cod || $free ? $metrics['goods'] - ($cod ? $metrics['U'] : 0) : 0;
+                $goods = match (true) {
+                    $cod => $metrics['goods'] - $metrics['U'] - $metrics['W'],
+                    $free => $metrics['goods'],
+                    default => 0,
+                };
                 if ($settled && ($cod || $free)) {
                     $financialSummary[$cod ? 'settledCod' : 'settledFree'] = $goods;
-                    $events[] = self::event('goods', 1, $goods, $cod
-                        ? 'تسویهٔ کالا پس از کسر کارمزد و تخفیف'
-                        : 'تسویهٔ کالا پس از کسر کارمزد');
+                    $reason = 'تسویهٔ کالا پس از کسر کارمزد';
+                    if ($cod) {
+                        $reason .= ' و تخفیف';
+                        if (!$zeroPrepayment) {
+                            $reason .= ' و پیش‌پرداخت';
+                        }
+                    }
+                    $events[] = self::event('goods', 1, $goods, $reason);
                     if ($goods < 0) {
                         $warnings[] = 'مبلغ تسویهٔ کالا منفی است و با همان علامت منظور شد.';
                     }

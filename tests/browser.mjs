@@ -95,7 +95,7 @@ try {
     await page.getByRole('button', { name: 'محاسبه' }).click();
     await page.locator('.balance strong').waitFor(waits);
     const amount = (await page.locator('.balance strong').textContent()).replace(/[^۰-۹0-9]/g, '');
-    assert.equal(amount.replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)), '2282500');
+    assert.equal(amount.replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)), '2281600');
     await page.getByText('سفارش‌های کنارگذاشته‌شدهٔ بدون بارکد', { exact: false }).waitFor(waits);
     await page.getByLabel('جست‌وجوی بارکد').fill('00123');
     await page.waitForFunction(() => document.querySelectorAll('#order-rows tr').length === 1);

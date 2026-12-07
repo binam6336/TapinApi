@@ -60,9 +60,10 @@ $fixture = [
     [$cod, $normal, 0, [0,150000,['deduction']]],
     [$cod, $normal, 900, [0,0,[]]],
     [$cod, $settled, 0, [627000,150000,['deduction','refund','goods','packaging']]],
-    [$cod, $settled, 900, [477000,0,['goods','packaging']]],
+    [$cod, $settled, 900, [476100,0,['goods','packaging']]],
     [$cod, $returned, 0, [0,150000,['deduction']]],
     [$cod, $returned, 900, [0,150000,['deduction']]],
+    [$cod, 'پیش‌برگشتی', 0, [0,150000,['deduction']]],
     [$cod, 'پیش‌برگشتی', 900, [0,150000,['deduction']]],
 ];
 foreach ([$online, $postpaid, $free, $cod] as $method) {
@@ -111,10 +112,39 @@ $summaryAmounts = array_intersect_key($summary['totals'], array_flip([
 ]));
 check('خلاصه مالی به تفکیک و بستانکاری', [], [
     'recharge'=>1200000, 'deduction'=>600000, 'packaging'=>94000, 'registeredPackaging'=>235000,
-    'postalReceivable'=>1154000, 'settledCod'=>430000, 'settledFree'=>433000, 'expense'=>35000, 'positive'=>20000,
+    'postalReceivable'=>1154000, 'settledCod'=>429100, 'settledFree'=>433000, 'expense'=>35000, 'positive'=>20000,
 ], $summaryAmounts);
 
 $rules = new OrderRules();
+foreach ([0, 900] as $prepaid) {
+    $result = $rules->evaluate(order($cod, $settled, $prepaid));
+    $events = $prepaid === 0 ? ['deduction'=>150000, 'refund'=>150000] : [];
+    check('تسویهٔ COD با بسته‌بندی مستقل', $prepaid, [
+        ['settledCod'=>430000 - $prepaid], $events + ['goods'=>430000 - $prepaid, 'packaging'=>47000],
+    ], [$result['financialSummary'], array_column($result['events'], 'amount', 'type')]);
+
+    foreach (['توزیع شد', 'تأیید مدیر مالی'] as $status) {
+        $result = $rules->evaluate(order($cod, $status, $prepaid));
+        $events = $prepaid === 0 ? ['deduction'=>150000] : [];
+        check('بستانکاری COD قبل از تسویه', [$status, $prepaid],
+            [['postalReceivable'=>477000 - $prepaid + ($prepaid === 0 ? 150000 : 0)], $events],
+            [$result['financialSummary'], array_column($result['events'], 'amount', 'type')]);
+    }
+
+    foreach ([$returned, 'پیش‌برگشتی'] as $status) {
+        $result = $rules->evaluate(order($cod, $status, $prepaid));
+        check('اولویت برگشتی COD و کسر یکتا', [$status, $prepaid], [[], ['deduction'=>150000]],
+            [$result['financialSummary'], array_column($result['events'], 'amount', 'type')]);
+    }
+}
+
+$result = $rules->evaluate(order($cod, $settled, 431000));
+check('حفظ علامت تسویهٔ منفی COD', 431000, [-1000, 47000, true], [
+    $result['financialSummary']['settledCod'],
+    array_column($result['events'], 'amount', 'type')['packaging'],
+    $result['warnings'] !== [],
+]);
+
 foreach ([
     ['1404-12-29', 50000, 0],
     ['1405-02-14 08-15-00', 50000, 0],
@@ -213,6 +243,14 @@ foreach ([Xls::class, Xlsx::class] as $writer) {
         (new $writer($sheet))->save($file);
         $rows = iterator_to_array($book->rows($file, true));
         check('عنوان متفاوت ستون تاریخ', $writer, '1405-09-11', $rows[2]['E']);
+        foreach (order($cod, $settled, 900) as $column => $value) {
+            $tab->setCellValue($column . '2', $value);
+        }
+        $tab->setCellValue('H3', null);
+        (new $writer($sheet))->save($file);
+        $report = $reconciliation->calculate($book->rows($file, true), [], []);
+        check('ماندهٔ COD با پیش‌پرداخت از فایل اکسل', $writer, [429100, 47000, 476100],
+            [$report['totals']['settledCod'], $report['totals']['packaging'], $report['balance']]);
         $tab->setCellValue('T1', 'عنوان اشتباه');
         (new $writer($sheet))->save($file);
         check('عنوان اشتباه ستون مالی همراه با تاریخ', $writer, true,
