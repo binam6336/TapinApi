@@ -87,7 +87,7 @@ require_once resource_path('views/financial/format.php');
       <div id="order-filters" data-url="<?= e(route('financial.report')) ?>" data-report="<?= h($reportToken) ?>"
            data-total="<?= h($result['count'] - $skippedCount) ?>"
            data-options="<?= h(json_encode($filterOptions, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)) ?>" hidden>
-        <label class="barcode-filter">جست‌وجوی بارکد<input type="search" dir="ltr" id="barcode-filter"></label>
+        <label class="barcode-filter">جست‌وجوی بارکد<input type="search" dir="ltr" id="barcode-filter" placeholder="00123, 00127"></label>
         <div id="filter-rules"></div>
         <div class="filter-actions">
           <button type="button" id="add-filter">افزودن شرط</button>

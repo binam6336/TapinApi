@@ -147,11 +147,21 @@ final class ReportRows
 
     public static function filtered(string $token, string $barcode, array $filters): \Generator
     {
-        $barcode = Values::asciiDigits(trim($barcode));
+        $terms = array_unique(array_filter(
+            array_map('trim', explode(',', str_replace('،', ',', Values::asciiDigits($barcode)))),
+            static fn (string $term): bool => $term !== ''
+        ));
         foreach (self::all($token) as $row) {
-            if (($barcode === '' || str_contains(Values::asciiDigits($row['barcode']), $barcode))
-                && self::matches($row, $filters)) {
-                yield $row;
+            if ($terms === []) {
+                if (self::matches($row, $filters)) yield $row;
+                continue;
+            }
+
+            $rowBarcode = Values::asciiDigits($row['barcode']);
+            foreach ($terms as $term) {
+                if (!str_contains($rowBarcode, $term)) continue;
+                if (self::matches($row, $filters)) yield $row;
+                break;
             }
         }
     }

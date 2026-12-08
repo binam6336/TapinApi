@@ -99,6 +99,8 @@ try {
     await page.getByText('سفارش‌های کنارگذاشته‌شدهٔ بدون بارکد', { exact: false }).waitFor(waits);
     await page.getByLabel('جست‌وجوی بارکد').fill('00123');
     await page.waitForFunction(() => document.querySelectorAll('#order-rows tr').length === 1);
+    await page.getByLabel('جست‌وجوی بارکد').fill('۰۰۱۲۳, 00127، 00123, ');
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('#order-rows tr'), row => row.dataset.barcode).join(',') === '00123,00127');
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'دانلود اکسل نتیجهٔ فیلترها' }).click();
     const download = await downloading;

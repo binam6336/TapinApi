@@ -7,6 +7,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xls;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tapin\OrderRules;
 use Tapin\Reconciliation;
+use Tapin\ReportRows;
 use Tapin\Values;
 use Tapin\Workbook;
 
@@ -224,6 +225,23 @@ foreach (['1,00', '10.5', '12e4', '1000000000000000'] as $input) {
     check('رد کردن عدد نامعتبر', $input, true, throws(fn () => Values::money($input)));
 }
 check('رد هزینه دستی منفی', '-100', true, throws(fn () => $reconciliation->calculate([], [], ['expense'=>'-100'])));
+
+$stored = ReportRows::create();
+try {
+    foreach ([['00123', $online], ['00127', $postpaid], ['00128', $online], ['999', $free]] as [$barcode, $method]) {
+        $stored->append(['barcode'=>$barcode, 'method'=>$method, 'status'=>$normal]);
+    }
+    $stored->finish();
+    $query = '۰۰۱۲۳, 127، 00123,';
+    $page = ReportRows::page($stored->token, 1, $query, []);
+    check('جست‌وجوی چند بارکد بدون تکرار ردیف', $query, [2, ['00123', '00127']],
+        [$page['matches'], array_column($page['rows'], 'barcode')]);
+    $rows = iterator_to_array(ReportRows::filtered($stored->token, $query, [['field'=>'method', 'value'=>$online]]));
+    check('جست‌وجوی چند بارکد همراه با فیلتر روش پرداخت', $query, ['00123'], array_column($rows, 'barcode'));
+    check('حفظ صفر در جست‌وجوی بارکد', '0', 3, ReportRows::page($stored->token, 1, '0', [])['matches']);
+} finally {
+    $stored->discard();
+}
 
 $book = new Workbook();
 foreach ([Xls::class, Xlsx::class] as $writer) {
