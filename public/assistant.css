@@ -1,0 +1,27 @@
+.assistant-hero { --service-accent: #9bd6f3; }
+#assistant { display: grid; grid-template-columns: minmax(0,1.7fr) minmax(0,1fr); align-items: start; gap: 16px; margin-block-start: 20px; }
+.assistant-chat .topline, .assistant-knowledge .topline { padding-block-end: 14px; border-block-end: 1px solid var(--border); }
+.assistant-thread { display: flex; flex-direction: column; gap: 12px; max-height: min(60vh,570px); overflow: auto; padding-block-start: 14px; }
+.assistant-thread:empty { display: none; }
+.assistant-turn { width: fit-content; max-width: 90%; padding: 10px 13px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.assistant-turn[data-role="user"] { align-self: flex-end; background: var(--input); }
+.assistant-turn p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant-source-list { display: flex; flex-wrap: wrap; gap: 7px; padding-block-start: 8px; }
+.assistant-source-list button { min-height: 32px; font-size: 11px; text-align: start; }
+.assistant-welcome { padding-block: 18px 4px; font-size: 13px; }
+#assistant-form { display: grid; margin-block-start: 12px; gap: 5px; }
+#assistant-form textarea { min-height: 90px; font-family: inherit; }
+#assistant-save[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.assistant-knowledge > label { margin-block: 14px 10px; }
+#assistant-entries { display: grid; gap: 8px; }
+.assistant-entry-button { display: grid; gap: 3px; width: 100%; text-align: start; justify-items: start; justify-content: stretch; background: var(--input); }
+.assistant-entry-button strong { overflow-wrap: anywhere; }
+.assistant-entry-button span { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+#assistant-more { margin-block-start: 10px; }
+.assistant-dialog-form { display: grid; gap: 12px; margin-block-start: 15px; }
+.assistant-dialog-form textarea { font-family: inherit; }
+.assistant-dialog-form .assistant-option { display: flex; align-items: center; gap: 8px; }
+.assistant-option input { width: 16px; min-height: auto; accent-color: var(--accent); }
+#assistant-entry-dialog { width: min(710px, calc(100% - 24px)); }
+@media (max-width: 1040px) { #assistant { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 480px) { .assistant-turn { max-width: 96%; } }
