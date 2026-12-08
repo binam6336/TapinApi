@@ -94,6 +94,35 @@ final class WalletDeductionTest extends TestCase
         ], $fixture->calls);
     }
 
+    public function test_successful_tapin_response_accepts_integral_numbers_in_provider_formats(): void
+    {
+        $input = $this->input();
+        $fixture = $this->fixture([
+            ['status'=>200, 'body'=>'{"returns":{"status":200},"entries":{"credit":57590390.0,"limitation":70000000,"is_online_payment":false}}'],
+            ['status'=>200, 'body'=>'{"returns":{"status":200.0},"entries":{"total_price":"00390.00","order_id":42}}'],
+            ['status'=>200, 'body'=>"\xEF\xBB\xBF".'{"returns":{"status":"200.0"},"entries":{"credit":5.759e7}}'],
+        ]);
+        $this->postJson('/wallet/run', $input)->assertOk()
+            ->assertJsonPath('before', 57590390)->assertJsonPath('after', 57590000)
+            ->assertJsonPath('cost', 390)->assertJsonPath('deducted', 390)
+            ->assertJsonPath('orderState', 'accepted')->assertJsonPath('balanceFailure', null);
+        self::assertCount(3, $fixture->calls);
+    }
+
+    public function test_unsuccessful_or_fractional_credit_does_not_start_order_registration(): void
+    {
+        $input = $this->input();
+        $fixture = $this->fixture([
+            ['status'=>200, 'body'=>'{"returns":{"status":200},"entries":{"credit":57590390.5}}'],
+            ['status'=>200, 'body'=>'{"returns":{"status":349.0},"entries":{"credit":57590390.0}}'],
+            ['status'=>503, 'body'=>'{"returns":{"status":200.0},"entries":{"credit":57590390.0}}'],
+        ]);
+        for ($i = 0; $i < 3; $i++) {
+            $this->postJson('/wallet/run', $input)->assertStatus(502)->assertJsonPath('balanceFailure.stage', 'before');
+        }
+        self::assertSame(array_fill(0, 3, 'https://api.tapin.ir'.self::CREDIT), array_column($fixture->calls, 1));
+    }
+
     public function test_credit_failure_and_parallel_checks_do_not_register_an_order(): void
     {
         $input = $this->input();

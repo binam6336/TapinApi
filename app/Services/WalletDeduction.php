@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Cache;
 
 final class WalletDeduction
 {
+    // The signed difference of two balances must also remain exact in the browser.
+    private const MAX_AMOUNT = 4_503_599_627_370_495;
     public function __construct(private ConnectionStore $store, private CredentialCipher $cipher, private ShippingService $shipping)
     {
     }
@@ -62,12 +64,12 @@ final class WalletDeduction
         $cost = null;
         try {
             $order = $this->shipping->send($register, $auth, $timeout);
-            $payload = json_decode($order['body'], true);
-            $providerStatus = $payload['returns']['status'] ?? null;
-            if ($this->successful($order) && in_array($providerStatus, [200, '200'], true)) {
+            $payload = $this->decodeResponse($order['body']);
+            $providerStatus = $this->wholeNumber($payload['returns']['status'] ?? null);
+            if ($this->successful($order) && $providerStatus === 200) {
                 $orderState = 'accepted';
-                $cost = $this->money($payload['entries']['total_price'] ?? null);
-            } elseif ($order['status'] < 500 && is_numeric($providerStatus) && (int) $providerStatus !== 200) {
+                $cost = $this->wholeNumber($payload['entries']['total_price'] ?? null);
+            } elseif ($order['status'] < 500 && $providerStatus !== null && $providerStatus !== 200) {
                 $orderState = 'rejected';
                 $orderError = 'تاپین ثبت را نپذیرفت. جزئیات را در پاسخ ثبت سفارش ببینید.';
             } else {
@@ -94,9 +96,9 @@ final class WalletDeduction
         } catch (AppError $error) {
             return ['status'=>$error->getCode(), 'error'=>$error->getMessage(), 'response'=>null];
         }
-        $payload = json_decode($result['body'], true);
-        $credit = $this->money($payload['entries']['credit'] ?? null);
-        if ($this->successful($result) && in_array($payload['returns']['status'] ?? null, [200, '200'], true) && $credit !== null) {
+        $payload = $this->decodeResponse($result['body']);
+        $credit = $this->wholeNumber($payload['entries']['credit'] ?? null);
+        if ($this->successful($result) && $this->wholeNumber($payload['returns']['status'] ?? null) === 200 && $credit !== null) {
             return ['amount'=>$credit];
         }
 
@@ -111,12 +113,27 @@ final class WalletDeduction
         return $response['status'] >= 200 && $response['status'] < 300;
     }
 
-    private function money(mixed $value): ?int
+    private function decodeResponse(string $body): array
     {
-        if (!is_int($value) && !is_string($value)) return null;
-        // The signed difference of two balances must also remain exact in the browser.
+        if (str_starts_with($body, "\xEF\xBB\xBF")) $body = substr($body, 3);
+        $payload = json_decode($body, true);
+        return is_array($payload) ? $payload : [];
+    }
+
+    private function wholeNumber(mixed $value): ?int
+    {
+        if (is_float($value)) {
+            if (!is_finite($value) || floor($value) !== $value || abs($value) > self::MAX_AMOUNT) return null;
+            return (int) $value;
+        }
+        if (is_string($value)) {
+            if (!preg_match('/\A([+-]?)([0-9]+)(?:\.0+)?\z/', trim($value), $parts)) return null;
+            $value = $parts[1].(ltrim($parts[2], '0') ?: '0');
+        } elseif (!is_int($value)) {
+            return null;
+        }
         $amount = filter_var($value, FILTER_VALIDATE_INT, ['options'=>[
-            'min_range'=>-4_503_599_627_370_495, 'max_range'=>4_503_599_627_370_495,
+            'min_range'=>-self::MAX_AMOUNT, 'max_range'=>self::MAX_AMOUNT,
         ]]);
         return $amount === false ? null : $amount;
     }
