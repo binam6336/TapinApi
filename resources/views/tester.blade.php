@@ -1,6 +1,6 @@
 @extends('layouts.dashboard', ['title' => $section === 'postal' ? 'تست API تاپین' : 'بررسی ووکامرس'])
 @push('head')
-<script type="module" src="{{ asset('app.js') }}?v=2"></script>
+<script type="module" src="{{ asset('app.js') }}?v=3"></script>
 @endpush
 @section('content')
 <header class="hero service-hero">
@@ -11,6 +11,6 @@
   </div>
   <div class="hero-mark" aria-hidden="true"><span id="hero-icon"></span></div>
 </header>
-<nav id="nav" class="service-nav" aria-label="سرویس‌ها" @if($section === 'woocommerce') hidden @endif></nav>
+<nav id="nav" class="service-nav" data-services="{{ json_encode(\App\Http\Middleware\DashboardAccess::permissions(request())->tester()) }}" aria-label="سرویس‌ها" @if($section === 'woocommerce') hidden @endif></nav>
 <div class="workspace" id="workspace"></div>
 @endsection

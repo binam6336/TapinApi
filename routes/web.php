@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardUsersController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\TapinController;
 use App\Http\Middleware\DashboardAccess;
@@ -13,15 +14,23 @@ Route::middleware(ResponseHeaders::class)->group(function (): void {
     Route::post('/logout', [DashboardController::class, 'logout'])->name('logout');
 
     Route::middleware(DashboardAccess::class)->group(function (): void {
-        Route::view('/postal', 'tester', ['section' => 'postal'])->name('postal');
-        Route::view('/woocommerce', 'tester', ['section' => 'woocommerce'])->name('woocommerce');
+        Route::view('/postal', 'tester', ['section' => 'postal'])->middleware(DashboardAccess::class.':postal')->name('postal');
+        Route::view('/woocommerce', 'tester', ['section' => 'woocommerce'])->middleware(DashboardAccess::class.':view.woo')->name('woocommerce');
         Route::match(['GET', 'POST'], '/api/{service}/{action}', TapinController::class)
             ->whereIn('service', ['post', 'tipax', 'rail', 'woo'])
             ->whereIn('action', [
                 'profiles', 'profile-details', 'profile-order', 'remove', 'run', 'details', 'drafts',
                 'order-options', 'order-products', 'order-variations', 'create-orders', 'create-status',
             ]);
-        Route::prefix('financial')->name('financial.')->group(function (): void {
+        Route::prefix('users')->name('users.')->controller(DashboardUsersController::class)->group(function (): void {
+            Route::get('/', 'index')->middleware(DashboardAccess::class.':users')->name('index');
+            Route::get('/create', 'create')->middleware(DashboardAccess::class.':user.create')->name('create');
+            Route::post('/', 'store')->middleware(DashboardAccess::class.':user.create')->name('store');
+            Route::get('/{id}/edit', 'edit')->whereNumber('id')->middleware(DashboardAccess::class.':user.edit')->name('edit');
+            Route::put('/{id}', 'update')->whereNumber('id')->middleware(DashboardAccess::class.':user.edit')->name('update');
+            Route::delete('/{id}', 'destroy')->whereNumber('id')->middleware(DashboardAccess::class.':user.delete')->name('destroy');
+        });
+        Route::prefix('financial')->name('financial.')->middleware(DashboardAccess::class.':view.financial')->group(function (): void {
             Route::match(['GET', 'POST'], '/', [FinanceController::class, 'index'])->name('index');
             Route::post('/upload', [FinanceController::class, 'upload'])->name('upload');
             Route::post('/process', [FinanceController::class, 'process'])->name('process');

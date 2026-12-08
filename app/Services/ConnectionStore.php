@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use PDO;
 use PDOStatement;
@@ -13,7 +12,6 @@ final class ConnectionStore
     public function __construct(
         private CredentialCipher $cipher,
         private ShippingCatalog $catalog,
-        private ApiInput $input,
         private ConnectionSchema $schema,
     ) {}
 
@@ -30,10 +28,7 @@ final class ConnectionStore
         return $statement;
     }
 
-    public function requestDrafts(Request $request, string $method, string $service, string $key): mixed {
-        if ($service === 'woo') throw new AppError(404, 'مسیر پیدا نشد.');
-        if (!in_array($method, ['GET', 'POST'], true)) throw new AppError(405, 'روش درخواست نامعتبر است.');
-        $input = $method === 'GET' ? (object) ['operation' => 'load'] : $this->input->read($request);
+    public function requestDrafts(object $input, string $service, string $key): mixed {
         $profileId = $input->profileId ?? null;
         $operation = $input->operation ?? 'save';
         $db = $this->pdo();

@@ -1,9 +1,10 @@
 @extends('layouts.dashboard', ['section' => 'home', 'title' => 'داشبورد'])
 @section('content')
+@php($homeAccess = \App\Http\Middleware\DashboardAccess::permissions(request()))
 <header class="hero home-hero">
   <div class="hero-copy">
     <h1>داشبورد تاپین</h1>
-    <p>تست سرویس‌های ارسال، بررسی فروشگاه و گزارش‌های مالی</p>
+    <p>ابزارهای در دسترس حساب شما</p>
   </div>
   <div class="hero-art" aria-hidden="true">
     <i class="orbit orbit-outer"></i><i class="orbit orbit-inner"></i>
@@ -15,10 +16,12 @@
 </header>
 <nav class="home-cards" aria-label="ابزارها">
   @foreach ([
-    ['postal', 'postal', 'تست API تاپین', 'تست درخواست‌های پست، تیپاکس و قطاربار'],
-    ['woocommerce', 'woocommerce', 'بررسی ووکامرس', 'بررسی اتصال فروشگاه و مدیریت سفارش‌ها'],
-    ['financial.index', 'financial', 'گزارش‌گیری مالی', 'مغایرت‌گیری کیف پول و دریافت گزارش Excel'],
-  ] as [$route, $icon, $label, $description])
+    ['postal', 'postal', 'postal', 'تست API تاپین', 'تست درخواست‌های پست، تیپاکس و قطاربار'],
+    ['woocommerce', 'woocommerce', 'view.woo', 'بررسی ووکامرس', 'بررسی اتصال فروشگاه و مدیریت سفارش‌ها'],
+    ['financial.index', 'financial', 'view.financial', 'گزارش‌گیری مالی', 'مغایرت‌گیری کیف پول و دریافت گزارش Excel'],
+    ['users.index', 'users', 'users', 'کاربران', 'تعریف حساب و تنظیم دسترسی‌ها'],
+  ] as [$route, $icon, $permission, $label, $description])
+    @continue(!$homeAccess->allows($permission))
     <a class="panel home-card home-card-{{ $icon }}" href="{{ route($route) }}">
       <div class="card-top">
         <span class="home-icon">@include('partials.icon', ['icon' => $icon])</span>
@@ -28,4 +31,7 @@
     </a>
   @endforeach
 </nav>
+@if(!$homeAccess->allows('postal') && !$homeAccess->allows('view.woo') && !$homeAccess->allows('view.financial') && !$homeAccess->allows('users'))
+  <p class="panel muted">برای این حساب هنوز دسترسی‌ای تعریف نشده است.</p>
+@endif
 @endsection

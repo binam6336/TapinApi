@@ -124,6 +124,7 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 .home-card-postal { --card-color: #f5bb68; }
 .home-card-woocommerce { --card-color: #d3b9f1; }
 .home-card-financial { --card-color: #9ce5c8; }
+.home-card-users { --card-color: #9bd6f3; }
 .home-card:hover { background: var(--surface); border-color: var(--card-color); transform: translateY(-2px); }
 .card-top { display: flex; align-items: center; justify-content: space-between; }
 .home-icon, .card-arrow { display: grid; place-items: center; color: var(--card-color); }
@@ -141,14 +142,14 @@ input, select, textarea, pre { width: 100%; min-width: 0; background: var(--inpu
 input::placeholder, textarea::placeholder { color: #8995a5; }
 input:not([type="checkbox"]), select { min-height: 43px; }
 input[dir="ltr"], textarea, pre, code { font-family: ui-monospace, monospace; }
-button {
+button, a.button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 13px; min-height: 43px;
   background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
 }
-button:hover:not(:disabled) { border-color: var(--accent); }
-button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 720; }
-button.primary:hover:not(:disabled) { background: #ffd092; }
-button.secondary { background: transparent; }
+button:hover:not(:disabled), a.button:hover { border-color: var(--accent); }
+button.primary, a.button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 720; }
+button.primary:hover:not(:disabled), a.button.primary:hover { background: #ffd092; }
+button.secondary, a.button.secondary { background: transparent; }
 button.danger, .danger { color: var(--error); }
 .actions, .topline, .endpoint-title { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
 .actions { margin-top: 14px; }
@@ -315,7 +316,7 @@ dialog::backdrop { background: #070a10c2; backdrop-filter: blur(2px); }
   .sidebar { position: relative; min-height: auto; gap: 13px; padding: 12px clamp(14px, 3vw, 26px); border-inline-end: 0; border-block-end: 1px solid var(--border); }
   .brand { font-size: 19px; padding: 0; }
   .brand-mark { inline-size: 34px; block-size: 34px; }
-  .section-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  .section-nav { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 3px; }
   .section-nav a { justify-content: center; gap: 6px; text-align: center; padding-inline: 5px; }
   .section-nav a[aria-current="page"]::before { inset: auto 22% -1px; width: auto; height: 2px; }
   .logout { position: absolute; inset-block-start: 11px; inset-inline-end: clamp(14px, 3vw, 26px); }
@@ -363,3 +364,14 @@ dialog::backdrop { background: #070a10c2; backdrop-filter: blur(2px); }
   .home-card { transition: none; }
   .home-card:hover { transform: none; }
 }
+
+.user-list, .user-form { display: grid; gap: 14px; margin-block-start: 18px; }
+.user-row { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; }
+.user-row h2 { font-size: 15px; margin: 0; overflow-wrap: anywhere; }
+.user-delete form { margin-block-start: 8px; }
+.user-form h2 { margin: 0; }
+.permission-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.permission-grid fieldset { display: grid; align-content: start; gap: 7px; padding: 10px 12px 12px; }
+.permission-grid label { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.permission-grid input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+.user-row .actions { margin: 0; }

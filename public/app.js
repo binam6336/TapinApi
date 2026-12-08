@@ -13,6 +13,8 @@ const placeholders = { site: 'https://shop.example.com', key: 'ck_…', secret: 
 const number = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 8 });
 const byId = id => document.getElementById(id);
 
+const servicePermissions = JSON.parse(byId('nav').dataset.services);
+
 function node(tag, text = '', className = '') {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -234,6 +236,7 @@ function sortableProfiles(choices, move) {
 }
 
 function connectionEditor(service, onSave, onTemporary, onRemove) {
+  const access = servicePermissions[service];
   const dialog = node('dialog', '', 'connection-dialog');
   const title = node('h2');
   title.id = 'connection-editor-title-' + service;
@@ -249,7 +252,8 @@ function connectionEditor(service, onSave, onTemporary, onRemove) {
   const message = status();
   const name = node('input');
   Object.assign(name, { maxLength: 80, placeholder: 'برای نمونه، فروشگاه اصلی' });
-  fields.append(field('نام اتصال برای ذخیره', name));
+  const nameField = field('نام اتصال برای ذخیره', name);
+  fields.append(nameField);
   const secrets = new Set(['auth', 'key', 'secret', 'hash']);
   const inputs = {};
   for (const key of services[service].fields) {
@@ -277,7 +281,7 @@ function connectionEditor(service, onSave, onTemporary, onRemove) {
     return changed;
   }
   async function save() {
-    if (!loaded || group.disabled || !form.reportValidity()) return;
+    if (saveButton.hidden || !loaded || group.disabled || !form.reportValidity()) return;
     if (!name.value.trim()) {
       report(message, 'نام اتصال را وارد کنید.', 'error');
       name.focus();
@@ -329,9 +333,10 @@ function connectionEditor(service, onSave, onTemporary, onRemove) {
       loaded = !profile;
       saveButton.disabled = !loaded;
       form.reset();
-      title.textContent = profile ? 'ویرایش اتصال' : 'افزودن اتصال';
+      title.textContent = profile ? 'ویرایش اتصال' : access.create ? 'افزودن اتصال' : 'اتصال موقت';
       saveButton.textContent = profile ? 'به‌روزرسانی اتصال' : 'ذخیره اتصال';
-      remove.hidden = !profile;
+      saveButton.hidden = nameField.hidden = !(profile ? access.edit : access.create);
+      remove.hidden = !profile || !access.delete;
       temporary.hidden = Boolean(profile);
       report(help, profile ? 'برای حفظ رمز، کلید یا توکن فعلی، فیلد مربوط به آن را خالی بگذارید.' : '');
       report(message, '');
@@ -357,6 +362,7 @@ function connectionEditor(service, onSave, onTemporary, onRemove) {
 }
 
 function connectionPanel(service, onChange) {
+  const access = servicePermissions[service];
   const config = services[service];
   const panel = node('section', '', 'panel connection-panel');
   const form = node('form');
@@ -381,7 +387,7 @@ function connectionPanel(service, onChange) {
 
   function renderProfiles() {
     profileCount.textContent = number.format(profiles.length);
-    const options = [...profiles, { id: null, name: 'افزودن اتصال' }];
+    const options = [...profiles, { id: null, name: access.create ? 'افزودن اتصال' : 'اتصال موقت' }];
     choices.replaceChildren(...options.map((profile, index) => {
       const choice = button('', () => {
         if (profile.id == null) void editor.open(null, temporaryValues);
@@ -404,11 +410,20 @@ function connectionPanel(service, onChange) {
         label.append(badge);
         choice.setAttribute('aria-description', 'اتصال پیش‌فرض');
       }
-      const edit = button('ویرایش', () => void editor.open(profile), 'profile-edit');
-      edit.setAttribute('aria-label', 'ویرایش اتصال ' + profile.name);
-      edit.setAttribute('aria-haspopup', 'dialog');
-      card.append(choice, edit);
-      if (profiles.length > 1) {
+      card.append(choice);
+      if (access.edit) {
+        const edit = button('ویرایش', () => void editor.open(profile), 'profile-edit');
+        edit.setAttribute('aria-label', 'ویرایش اتصال ' + profile.name);
+        edit.setAttribute('aria-haspopup', 'dialog');
+        card.append(edit);
+      } else if (access.delete) {
+        const remove = button('حذف', () => {
+          if (window.confirm('این اتصال از دیتابیس حذف شود؟')) void busy(() => removeProfile(profile.id));
+        }, 'danger profile-edit');
+        remove.setAttribute('aria-label', 'حذف اتصال ' + profile.name);
+        card.append(remove);
+      }
+      if (access.edit && profiles.length > 1) {
         const handle = node('button', '⠿', 'profile-grip');
         handle.type = 'button';
         handle.setAttribute('aria-label', 'جابه‌جایی ' + profile.name);
@@ -469,6 +484,12 @@ function connectionPanel(service, onChange) {
     catch (error) { report(message, error.message, 'error'); }
     finally { for (const control of enabled) control.disabled = false; }
   }
+  async function removeProfile(id) {
+    await api(service, 'remove', { profileId: id });
+    await refresh(selectedId === id ? undefined : selectedId);
+    onChange();
+    report(message, 'اتصال حذف شد.', 'ok');
+  }
   const editor = connectionEditor(service, async input => {
     const saved = await api(service, 'profiles', input);
     await refresh(input.profileId === null ? saved.id : selectedId);
@@ -481,12 +502,7 @@ function connectionPanel(service, onChange) {
     renderProfiles();
     onChange();
     report(message, 'اتصال موقت آماده تست است.', 'ok');
-  }, async id => {
-    await api(service, 'remove', { profileId: id });
-    await refresh(selectedId === id ? undefined : selectedId);
-    onChange();
-    report(message, 'اتصال حذف شد.', 'ok');
-  });
+  }, removeProfile);
   form.addEventListener('submit', event => event.preventDefault());
   form.append(heading, picker, actions, message);
   panel.append(form, editor.dialog);
@@ -983,6 +999,10 @@ function requestEditor(service, endpoint, request) {
     const state = active;
     if (!state?.loaded || state.scope.resetting) return;
     state.body = request.value = body ?? template;
+    if (!servicePermissions[service].edit) {
+      update(state, body === null ? 'نمونه پیش‌فرض بازیابی شد.' : 'تغییر موقت برای همین صفحه', 'muted');
+      return;
+    }
     state.pending = body;
     clearTimeout(state.timer);
     update(state, 'در انتظار ذخیره…');
@@ -1179,16 +1199,18 @@ function shippingView(service, view) {
   const resetStatus = status();
   const resetAll = button('بازنشانی همه درخواست‌ها', async () => {
     const scope = currentScope;
-    if (scope.resetting || !window.confirm('همه پیش‌نویس‌های این اتصال به نمونه‌های پیش‌فرض برگردند؟')) return;
+    const shared = servicePermissions[service].edit;
+    const prompt = shared ? 'همه پیش‌نویس‌های این اتصال به نمونه‌های پیش‌فرض برگردند؟' : 'همهٔ درخواست‌های این صفحه به نمونه‌های پیش‌فرض برگردند؟';
+    if (scope.resetting || !window.confirm(prompt)) return;
     scope.resetting = true;
     resetAll.disabled = true;
     report(resetStatus, 'در حال بازنشانی…');
     let success = false;
     try {
       await Promise.all(cards.map(card => card.editor?.pause(scope)));
-      await api(service, 'drafts', { profileId: scope.id, operation: 'reset-all' });
+      if (shared) await api(service, 'drafts', { profileId: scope.id, operation: 'reset-all' });
       success = true;
-      if (currentScope === scope) report(resetStatus, 'همه درخواست‌های این اتصال بازنشانی شدند.', 'ok');
+      if (currentScope === scope) report(resetStatus, 'همهٔ درخواست‌ها بازنشانی شدند.', 'ok');
     } catch (error) {
       if (currentScope === scope) report(resetStatus, error.message, 'error');
     } finally {
@@ -1331,7 +1353,8 @@ function shippingView(service, view) {
 
 const views = new Map();
 const section = document.body.dataset.section;
-const activeServices = section === 'woocommerce' ? ['woo'] : ['post', 'tipax', 'rail'];
+const activeServices = (section === 'woocommerce' ? ['woo'] : ['post', 'tipax', 'rail'])
+  .filter(service => Object.hasOwn(servicePermissions, service));
 const nav = byId('nav');
 function show(service) {
   const config = services[service];
@@ -1408,7 +1431,7 @@ directoryButton.addEventListener('click', async () => {
   directory.showModal();
   directoryButton.disabled = true;
   try {
-    const entries = Object.entries(services);
+    const entries = Object.entries(services).filter(([service]) => Object.hasOwn(servicePermissions, service));
     const results = await Promise.allSettled(entries.map(([service]) => api(service, 'profiles')));
     for (const [index, [service, config]] of entries.entries()) {
       const result = results[index];

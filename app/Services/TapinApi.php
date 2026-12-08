@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Http\Middleware\DashboardAccess;
 use Illuminate\Http\Request;
 use PDOException;
 
@@ -24,12 +25,20 @@ final class TapinApi
     ) {}
 
     public function api(Request $request, string $method, string $service, string $action): mixed {
+        DashboardAccess::requirePermission($request, "view.$service");
         $hexKey = config('tapin.database_key');
         if (!preg_match('/^[0-9a-f]{64}$/iD', $hexKey)) {
             throw new AppError(500, 'کلید ۶۴ کاراکتری DATABASE_KEY را در .env تنظیم کنید.');
         }
         $key = hex2bin($hexKey);
-        if ($action === 'drafts') return $this->store->requestDrafts($request, $method, $service, $key);
+        if ($action === 'drafts') {
+            if ($service === 'woo') throw new AppError(404, 'مسیر پیدا نشد.');
+            $input = $method === 'GET' ? (object) ['operation' => 'load'] : $this->input->read($request);
+            if (($input->operation ?? 'save') !== 'load') {
+                DashboardAccess::requirePermission($request, "connection.$service.edit");
+            }
+            return $this->store->requestDrafts($input, $service, $key);
+        }
         if ($action === 'profiles' && $method === 'GET') {
             return $this->store->orderedProfiles($this->store->pdo(), $service);
         }
@@ -39,6 +48,13 @@ final class TapinApi
         $wooOnly = array_merge(['details'], $wooReads, $wooWrites);
         if (in_array($action, $wooOnly, true) && $service !== 'woo') throw new AppError(404, 'مسیر پیدا نشد.');
         $input = $this->input->read($request);
+        $permission = match ($action) {
+            'profile-order', 'profile-details' => "connection.$service.edit",
+            'remove' => "connection.$service.delete",
+            'profiles' => "connection.$service.".(isset($input->profileId) ? 'edit' : 'create'),
+            default => null,
+        };
+        if ($permission !== null) DashboardAccess::requirePermission($request, $permission);
         if ($action === 'profile-order') return $this->store->saveProfileOrder($this->store->pdo(), $service, $input->ids ?? null);
         $id = $input->profileId ?? null;
         if (($id !== null || in_array($action, ['remove', 'profile-details'], true)) && (!is_int($id) || $id <= 0)) {
@@ -100,9 +116,6 @@ final class TapinApi
             throw new AppError(400, 'زمان انتظار باید یک عدد صحیح بین ۱ و ۶۰ ثانیه باشد.');
         }
         if (in_array($action, $wooReads, true) || in_array($action, $wooWrites, true)) {
-            if (in_array($action, $wooWrites, true) && $id !== null && config('tapin.dashboard_password') === '') {
-                throw new AppError(403, 'برای ثبت با اتصال ذخیره‌شده، ورود داشبورد را فعال کنید یا از اتصال موقت استفاده کنید.');
-            }
             return $this->woo->wooOrderAction($values, $input, $action, $timeout);
         }
         if ($service === 'woo') return $this->woo->woo($values, $input, $action === 'details', $timeout);
