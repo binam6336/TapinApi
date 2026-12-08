@@ -1,11 +1,12 @@
 @extends('layouts.dashboard', ['section' => 'assistant', 'title' => 'دستیار دانشنامه'])
 @push('head')
 <link rel="stylesheet" href="{{ asset('assistant.css') }}?v=2">
-<script type="module" src="{{ asset('assistant.js') }}?v=2"></script>
+<script type="module" src="{{ asset('assistant.js') }}?v=3"></script>
 @endpush
 @section('content')
 <div id="assistant"
      data-chat="{{ route('assistant.chat') }}"
+     data-chat-timeout="{{ \App\Services\Assistant\ModelClient::browserTimeoutSeconds() }}"
      data-knowledge="{{ route('assistant.knowledge') }}"
      data-rules="{{ route('assistant.rules') }}">
   <section class="assistant-chat" aria-labelledby="assistant-chat-title">

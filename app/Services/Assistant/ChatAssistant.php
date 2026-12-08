@@ -52,16 +52,15 @@ final class ChatAssistant
                 ['type'=>'image_url', 'image_url'=>['url'=>$attachment['image']]],
             ];
         }
-        $reply = $this->model->complete([
+        $parsed = $this->model->complete([
             ['role'=>'system', 'content'=>Prompts::CHAT."\n<reference_data>\n".$context."\n</reference_data>"],
             ...$history,
             ['role'=>'user', 'content'=>$userContent],
-        ], planning: $bulk);
-        $parsed = ModelClient::decode($reply);
-        $answer = $parsed['answer'] ?? null;
-        if (!is_string($answer) || trim($answer) === '') {
-            throw new AppError(502, 'مدل پاسخ را در قالب مورد انتظار برنگرداند. دوباره تلاش کنید.');
-        }
+        ], static function (array $reply): ?array {
+            $answer = $reply['answer'] ?? null;
+            return is_string($answer) && trim($answer) !== '' ? $reply : null;
+        }, planning: $bulk);
+        $answer = $parsed['answer'];
 
         $sourceIds = [];
         foreach (is_array($parsed['sources'] ?? null) ? $parsed['sources'] : [] as $id) {

@@ -15,15 +15,12 @@ final class KnowledgeIngest
     {
         if (trim($source) === '') throw new AppError(422, 'متن یا سوال و جواب را برای ذخیره بفرستید.');
         $blocks = self::blocks($source);
-        $reply = $this->model->complete([
+        $entries = $this->model->complete([
             ['role'=>'system', 'content'=>Prompts::PLAN],
             ['role'=>'user', 'content'=>json_encode(['blocks' => array_combine(range(1, count($blocks)), $blocks)],
                 JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)],
-        ], planning: true);
-        $entries = self::entries(ModelClient::decode($reply)['entries'] ?? null, $blocks, true);
-        if ($entries === []) {
-            throw new AppError(502, 'مدل نتوانست متن کامل را دسته‌بندی کند. هیچ رکوردی ذخیره نشد. دوباره تلاش کنید.');
-        }
+        ], static fn (array $reply) => self::entries($reply['entries'] ?? null, $blocks, true) ?: null,
+            planning: true);
         $saved = $this->store->save($entries);
         return ['saved' => $saved, 'duplicates' => count($entries) - $saved, 'sources' => [],
             'answer' => $saved ? sprintf('%s رکورد در دانشنامه ذخیره شد.', $saved) : 'این متن از قبل در دانشنامه ثبت شده است.'];

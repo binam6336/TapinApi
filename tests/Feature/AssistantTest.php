@@ -8,6 +8,7 @@ use App\Services\Assistant\KnowledgeText;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xls;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -48,6 +49,7 @@ final class AssistantTest extends TestCase
         if ($this->started) DB::rollBack();
         if ($this->committedEntry !== null) DB::table(KnowledgeStore::TABLE)->where('id', $this->committedEntry)->delete();
         if ($this->searchEntries) DB::table(KnowledgeStore::TABLE)->whereIn('id', $this->searchEntries)->delete();
+        Sleep::fake(false);
         parent::tearDown();
     }
 
@@ -73,11 +75,14 @@ final class AssistantTest extends TestCase
             $lines[] = "سوال: بسته آزمایشی {$i}؟\nپاسخ: دستورالعمل مخصوص {$i}.";
             $plan[] = ['first'=>2*$i-1, 'last'=>2*$i, 'title'=>"بسته آزمایشی {$i}؟", 'kind'=>'qa'];
         }
-        Http::fakeSequence('model.example.test/*')
+        Sleep::fake();
+        $sequence = Http::fakeSequence('model.example.test/*')
             ->push($this->response(['entries'=>$plan]))
-            ->push($this->response(['entries'=>$plan]))
-            ->push($this->response(['entries'=>[['first'=>1, 'last'=>1, 'title'=>'عنوان', 'kind'=>'note']]]))
-            ->push($this->response(['entries'=>[['first'=>1, 'last'=>2, 'title'=>'شرح پیوسته', 'kind'=>'note']]]));
+            ->push($this->response(['entries'=>$plan]));
+        for ($i = 0; $i < 4; $i++) {
+            $sequence->push($this->response(['entries'=>[['first'=>1, 'last'=>1, 'title'=>'عنوان', 'kind'=>'note']]]));
+        }
+        $sequence->push($this->response(['entries'=>[['first'=>1, 'last'=>2, 'title'=>'شرح پیوسته', 'kind'=>'note']]]));
         $message = 'این رو به عنوان دانشنامه سیو کن:'."\n".implode("\n", $lines);
         $this->postJson('/assistant/chat', ['message'=>$message])->assertOk()->assertJsonPath('saved', 50);
         $this->postJson('/assistant/chat', ['message'=>$message])->assertOk()
@@ -93,6 +98,43 @@ final class AssistantTest extends TestCase
             DB::table(KnowledgeStore::TABLE)->where('title', 'شرح پیوسته')->value('body'));
         Http::assertSent(static fn ($request) => $request->hasHeader('Authorization', 'Bearer fixture-key')
             && $request['model'] === 'fixture-model' && $request['stream'] === false);
+    }
+
+    public function test_chat_recovers_on_the_third_retry_and_saves_once(): void
+    {
+        $this->prepare();
+        Sleep::fake();
+        $message = 'مرکز آزمایشی سرویس عصرها فعال است.';
+        Http::fakeSequence('model.example.test/*')
+            ->pushFailedConnection()
+            ->push([], 503)
+            ->push($this->response(['answer'=>'']))
+            ->push($this->response(['answer'=>'مرکز عصرها فعال است.', 'memory'=>[
+                'type'=>'new', 'title'=>'ساعت مرکز آزمایشی', 'quote'=>$message,
+            ]]));
+
+        $this->postJson('/assistant/chat', ['message'=>$message])
+            ->assertOk()->assertJsonPath('saved', 1);
+        Sleep::assertSleptTimes(3);
+        self::assertSame(1, DB::table(KnowledgeStore::TABLE)->where('body', $message)->count());
+    }
+
+    public function test_chat_stops_after_three_retries_or_immediately_on_invalid_credentials(): void
+    {
+        $this->prepare();
+        Sleep::fake();
+        $sequence = Http::fakeSequence('model.example.test/*');
+        for ($i = 0; $i < 4; $i++) $sequence->push([], 503);
+        $sequence->push([], 401);
+
+        $this->postJson('/assistant/chat', ['message'=>'آزمون خطای موقت'])->assertStatus(502);
+        Http::assertSentCount(4);
+        Sleep::assertSleptTimes(3);
+
+        $this->postJson('/assistant/chat', ['message'=>'آزمون خطای دسترسی'])->assertStatus(502)
+            ->assertJsonPath('error', 'سرویس مدل دسترسی را نپذیرفت. کلید و مدل را بررسی کنید.');
+        Http::assertSentCount(5);
+        Sleep::assertSleptTimes(3);
     }
 
     public function test_auto_learning_correction_and_rule_preferences(): void

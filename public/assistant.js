@@ -158,6 +158,8 @@ chatForm.addEventListener('submit', async event => {
   message.value = '';
   send.disabled = newChat.disabled = attachButton.disabled = clearFile.disabled = true;
   status(chatStatus, file ? 'در حال خواندن پیوست…' : 'در حال آماده‌کردن پاسخ…');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), Number(root.dataset.chatTimeout) * 1000);
   try {
     const turns = history.map(({role, content}) => ({role, content}));
     let body;
@@ -170,7 +172,7 @@ chatForm.addEventListener('submit', async event => {
       body = { message: text, history: turns };
       if (attachment) body.attachment_token = attachment.token;
     }
-    const result = await request(root.dataset.chat, { method: 'POST', body });
+    const result = await request(root.dataset.chat, { method: 'POST', body, signal: controller.signal });
     if (result.attachment) {
       attachment = result.attachment;
       fileInput.value = '';
@@ -189,8 +191,10 @@ chatForm.addEventListener('submit', async event => {
     userTurn.remove();
     welcome.hidden = history.length !== 0;
     if (!message.value.trim()) message.value = text;
-    status(chatStatus, error.message, true);
+    status(chatStatus, controller.signal.aborted
+      ? 'زمان انتظار برای پاسخ تمام شد. می‌توانید پیام را دوباره بفرستید.' : error.message, true);
   } finally {
+    clearTimeout(timeout);
     send.disabled = newChat.disabled = attachButton.disabled = clearFile.disabled = false;
     message.focus();
   }
