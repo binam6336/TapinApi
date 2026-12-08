@@ -19,6 +19,9 @@ final class WalletController
 
     public function run(Request $request, ApiInput $input, WalletDeduction $wallet): JsonResponse
     {
-        return response()->json($wallet->run($input->read($request)), 200, [], JSON_INVALID_UTF8_SUBSTITUTE);
+        $result = $wallet->run($input->read($request));
+        $status = $result['httpStatus'] ?? 200;
+        unset($result['httpStatus']);
+        return response()->json($result, $status, [], JSON_INVALID_UTF8_SUBSTITUTE);
     }
 }

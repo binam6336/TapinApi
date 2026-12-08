@@ -7,6 +7,7 @@ const newId = byId('new-id');
 const reset = byId('reset');
 const status = byId('status');
 const resultPanel = byId('result');
+const creditFailurePanel = byId('credit-failure');
 const template = editor.value;
 const number = new Intl.NumberFormat('fa-IR');
 const timeoutKey = 'tapin-timeout:' + new URL('.', import.meta.url).pathname;
@@ -36,8 +37,10 @@ async function request(url, input, signal) {
   const response = await fetch(url, options);
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
-    throw new Error(data?.error ?? (response.status === 419
+    const error = new Error(data?.error ?? (response.status === 419
       ? 'نشست به پایان رسید. صفحه را تازه کنید.' : 'درخواست انجام نشد. HTTP ' + response.status));
+    error.balanceFailure = data?.balanceFailure;
+    throw error;
   }
   return data;
 }
@@ -75,7 +78,7 @@ async function loadDraft() {
   refreshControls();
   report(status, 'در حال خواندن پیش‌نویس ثبت سفارش…');
   editor.value = template;
-  resultPanel.hidden = true;
+  resultPanel.hidden = creditFailurePanel.hidden = true;
   try {
     const drafts = await request(new URL('./api/post/drafts', import.meta.url),
       { operation: 'load', profileId: Number(profiles.value) },
@@ -92,6 +95,23 @@ async function loadDraft() {
   }
 }
 
+function formatResponse(body) {
+  if (!body) return '';
+  try { return JSON.stringify(JSON.parse(body), null, 2); } catch { return body; }
+}
+
+function showBalanceFailure(failure) {
+  creditFailurePanel.hidden = !failure;
+  if (!failure) return;
+  byId('credit-title').textContent = failure.stage === 'before'
+    ? 'پاسخ اندپوینت موجودی قبل از ثبت' : 'پاسخ اندپوینت موجودی بعد از ثبت';
+  const http = byId('credit-http');
+  http.hidden = !failure.response;
+  if (failure.response) http.textContent = 'HTTP ' + failure.response.status;
+  byId('credit-response').textContent = formatResponse(failure.response?.body)
+    || (failure.response ? 'پاسخ اندپوینت بدنه‌ای نداشت.' : 'پاسخ HTTP از اندپوینت موجودی دریافت نشد.');
+}
+
 function showResult(data) {
   for (const field of ['before', 'cost', 'after', 'deducted']) {
     byId(field).textContent = Number.isSafeInteger(data[field]) ? number.format(data[field]) + ' ریال' : 'در دسترس نیست';
@@ -102,12 +122,8 @@ function showResult(data) {
   const http = byId('http');
   http.hidden = !data.order;
   if (data.order) http.textContent = 'HTTP ' + data.order.status + ' · ' + number.format(data.order.ms) + ' ms';
-  const raw = data.order?.body;
-  let formatted = raw;
-  if (raw) {
-    try { formatted = JSON.stringify(JSON.parse(raw), null, 2); } catch { /* Show the original response as text. */ }
-  }
-  byId('response').textContent = formatted || 'متن پاسخی از ثبت سفارش دریافت نشد.';
+  byId('response').textContent = formatResponse(data.order?.body) || 'متن پاسخی از ثبت سفارش دریافت نشد.';
+  showBalanceFailure(data.balanceFailure);
   report(status, data.orderError ?? 'پاسخ موفق ثبت سفارش دریافت شد.', data.orderError ? 'error' : 'ok');
   resultPanel.hidden = false;
 }
@@ -124,7 +140,7 @@ form.addEventListener('submit', async event => {
   if (fields.manual_id == null || fields.manual_id === '') assignId(fields);
   running = true;
   refreshControls();
-  resultPanel.hidden = true;
+  resultPanel.hidden = creditFailurePanel.hidden = true;
   report(status, 'در حال خواندن موجودی، ثبت سفارش و دریافت موجودی جدید…');
   const timeout = timeoutSeconds();
   try {
@@ -136,6 +152,7 @@ form.addEventListener('submit', async event => {
       ? 'پاسخ کامل از سرور نرسید. پیش از ارسال دوباره، سفارش را با همان شناسهٔ دستی بررسی کنید.'
       : error.message;
     report(status, text, 'error');
+    showBalanceFailure(error.balanceFailure);
   } finally {
     running = false;
     refreshControls();
@@ -150,7 +167,7 @@ reset.addEventListener('click', () => {
 newId.addEventListener('click', () => {
   try {
     assignId(payload());
-    resultPanel.hidden = true;
+    resultPanel.hidden = creditFailurePanel.hidden = true;
     report(status, 'شناسهٔ جدید در JSON قرار گرفت.');
   } catch (error) {
     report(status, error.message, 'error');

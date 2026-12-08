@@ -46,11 +46,15 @@ final class WalletDeduction
 
     private function measure(array $credit, array $register, string $auth, int $timeout, string $manualId): array
     {
-        try {
-            $before = $this->credit($credit, $auth, $timeout);
-        } catch (AppError $error) {
-            throw new AppError($error->getCode(), 'موجودی اولیه خوانده نشد و سفارشی ارسال نشد. '.$error->getMessage());
+        $initial = $this->credit($credit, $auth, $timeout);
+        if (isset($initial['error'])) {
+            return [
+                'httpStatus' => $initial['status'],
+                'error' => 'موجودی اولیه خوانده نشد و سفارشی ارسال نشد. '.$initial['error'],
+                'balanceFailure' => ['stage'=>'before', 'response'=>$initial['response']],
+            ];
         }
+        $before = $initial['amount'];
 
         $order = null;
         $orderError = null;
@@ -73,27 +77,33 @@ final class WalletDeduction
             $orderError = $error->getMessage().' نتیجهٔ ثبت قطعی نیست. سفارش را با همین شناسه در تاپین بررسی کنید.';
         }
 
-        $after = null;
-        $balanceError = null;
-        try {
-            $after = $this->credit($credit, $auth, $timeout);
-        } catch (AppError $error) {
-            $balanceError = 'موجودی بعد از ثبت خوانده نشد. '.$error->getMessage();
-        }
+        $final = $this->credit($credit, $auth, $timeout);
+        $after = $final['amount'] ?? null;
+        $balanceError = isset($final['error']) ? 'موجودی بعد از ثبت خوانده نشد. '.$final['error'] : null;
+        $balanceFailure = $balanceError === null ? null : ['stage'=>'after', 'response'=>$final['response']];
         $deducted = $after === null ? null : $before - $after;
 
-        return compact('before', 'after', 'deducted', 'cost', 'order', 'orderState', 'orderError', 'balanceError', 'manualId');
+        return compact('before', 'after', 'deducted', 'cost', 'order', 'orderState', 'orderError',
+            'balanceError', 'balanceFailure', 'manualId');
     }
 
-    private function credit(array $request, string $auth, int $timeout): int
+    private function credit(array $request, string $auth, int $timeout): array
     {
-        $result = $this->shipping->send($request, $auth, $timeout);
+        try {
+            $result = $this->shipping->send($request, $auth, $timeout);
+        } catch (AppError $error) {
+            return ['status'=>$error->getCode(), 'error'=>$error->getMessage(), 'response'=>null];
+        }
         $payload = json_decode($result['body'], true);
         $credit = $this->money($payload['entries']['credit'] ?? null);
-        if (!$this->successful($result) || !in_array($payload['returns']['status'] ?? null, [200, '200'], true) || $credit === null) {
-            throw new AppError(502, 'تاپین اعتبار معتبر فروشگاه را برنگرداند.');
+        if ($this->successful($result) && in_array($payload['returns']['status'] ?? null, [200, '200'], true) && $credit !== null) {
+            return ['amount'=>$credit];
         }
-        return $credit;
+
+        // Preserve the upstream reply without exposing the saved authorization value if it was echoed.
+        $token = preg_replace('/^\S+\s+/', '', $auth);
+        if ($token !== '') $result['body'] = str_replace($token, '[redacted]', $result['body']);
+        return ['status'=>502, 'error'=>'تاپین اعتبار معتبر فروشگاه را برنگرداند.', 'response'=>$result];
     }
 
     private function successful(array $response): bool

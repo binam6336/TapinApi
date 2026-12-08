@@ -50,6 +50,7 @@ final class WalletDeductionTest extends TestCase
                 $this->calls[] = [$method, $url, $auth, json_decode($body ?? '', true)];
                 $response = array_shift($this->responses);
                 if ($response instanceof AppError) throw $response;
+                if (isset($response['status'], $response['body'])) return $response;
                 return ['status'=>200, 'body'=>json_encode($response, JSON_THROW_ON_ERROR)];
             }
         };
@@ -96,7 +97,9 @@ final class WalletDeductionTest extends TestCase
     public function test_credit_failure_and_parallel_checks_do_not_register_an_order(): void
     {
         $input = $this->input();
-        $fixture = $this->fixture([$this->reply(['credit'=>1000], 349)]);
+        $fixture = $this->fixture([[
+            'status'=>200, 'body'=>'{"returns":{"status":349,"message":"invalid authorization: jwt saved-fixture"}}',
+        ]]);
         $lock = Cache::lock('tapin-wallet:'.hash('sha256', 'saved-shop-id'), 30);
         self::assertTrue($lock->get());
         try {
@@ -105,7 +108,9 @@ final class WalletDeductionTest extends TestCase
         } finally {
             $lock->release();
         }
-        $this->postJson('/wallet/run', $input)->assertStatus(502);
+        $this->postJson('/wallet/run', $input)->assertStatus(502)
+            ->assertJsonPath('balanceFailure.stage', 'before')->assertJsonPath('balanceFailure.response.status', 200)
+            ->assertJsonPath('balanceFailure.response.body', '{"returns":{"status":349,"message":"invalid authorization: jwt [redacted]"}}');
         self::assertSame([['POST', 'https://api.tapin.ir'.self::CREDIT, 'jwt saved-fixture', ['shop_id'=>'saved-shop-id']]], $fixture->calls);
     }
 
@@ -114,15 +119,21 @@ final class WalletDeductionTest extends TestCase
         $input = $this->input();
         $fixture = $this->fixture([
             $this->reply(['credit'=>1000]), new AppError(504, 'timeout fixture'), $this->reply(['credit'=>800]),
-            $this->reply(['credit'=>900]), $this->reply(['total_price'=>100, 'order_id'=>7]), new AppError(504, 'timeout fixture'),
+            $this->reply(['credit'=>900]), $this->reply(['total_price'=>100, 'order_id'=>7]),
+            ['status'=>503, 'body'=>'<h1>Gateway unavailable</h1>'],
+            $this->reply(['credit'=>800]), $this->reply(['total_price'=>50, 'order_id'=>8]), new AppError(504, 'timeout fixture'),
         ]);
         $this->postJson('/wallet/run', $input)->assertOk()
             ->assertJsonPath('orderState', 'unknown')->assertJsonPath('order', null)
             ->assertJsonPath('cost', null)->assertJsonPath('deducted', 200);
         $this->postJson('/wallet/run', $input)->assertOk()
             ->assertJsonPath('orderState', 'accepted')->assertJsonPath('cost', 100)
-            ->assertJsonPath('after', null)->assertJsonPath('deducted', null);
-        self::assertCount(6, $fixture->calls);
+            ->assertJsonPath('after', null)->assertJsonPath('deducted', null)
+            ->assertJsonPath('balanceFailure.stage', 'after')->assertJsonPath('balanceFailure.response.status', 503)
+            ->assertJsonPath('balanceFailure.response.body', '<h1>Gateway unavailable</h1>');
+        $this->postJson('/wallet/run', $input)->assertOk()
+            ->assertJsonPath('balanceFailure.stage', 'after')->assertJsonPath('balanceFailure.response', null);
+        self::assertCount(9, $fixture->calls);
     }
 
     public function test_saved_post_and_wallet_permissions_are_both_required(): void

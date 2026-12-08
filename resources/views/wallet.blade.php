@@ -1,6 +1,6 @@
 @extends('layouts.dashboard', ['section' => 'wallet', 'title' => 'بررسی کسر کیف پول'])
 @push('head')
-<script type="module" src="{{ asset('wallet.js') }}?v=1"></script>
+<script type="module" src="{{ asset('wallet.js') }}?v=2"></script>
 @endpush
 @section('content')
 <header class="hero service-hero">
@@ -30,6 +30,11 @@
   </div>
   <p class="status" id="wallet-status" role="status"></p>
 </form>
+
+<section id="wallet-credit-failure" class="panel wallet-result" aria-labelledby="wallet-credit-title" hidden>
+  <div class="topline"><h2 id="wallet-credit-title"></h2><span class="badge" id="wallet-credit-http" dir="ltr" hidden></span></div>
+  <pre id="wallet-credit-response" dir="ltr" tabindex="0"></pre>
+</section>
 
 <section id="wallet-result" class="wallet-result" aria-labelledby="wallet-result-title" hidden>
   <h2 id="wallet-result-title">نتیجهٔ بررسی</h2>
