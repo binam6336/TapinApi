@@ -24,6 +24,7 @@ final class DashboardPermissions
             ];
         }
         $groups['گزارش‌گیری مالی'] = ['view.financial' => 'مشاهده و محاسبه گزارش'];
+        $groups['بررسی کسر کیف پول'] = ['view.wallet' => 'بررسی کسر کیف پول (با دسترسی پست)'];
         $groups['کاربران'] = ['user.create'=>'تعریف کاربر', 'user.edit'=>'ویرایش کاربر', 'user.delete'=>'حذف کاربر'];
         return $groups;
     }
@@ -32,6 +33,7 @@ final class DashboardPermissions
     {
         return match ($permission) {
             'postal' => (bool) array_filter(self::SHIPPING, fn ($service) => $this->allows('view.'.$service)),
+            'wallet' => $this->allows('view.wallet') && $this->allows('view.post'),
             'users' => $this->allows('user.create') || $this->allows('user.edit') || $this->allows('user.delete'),
             default => $this->full || in_array($permission, $this->granted, true),
         };

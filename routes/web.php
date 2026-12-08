@@ -4,6 +4,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardUsersController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\TapinController;
+use App\Http\Controllers\WalletController;
 use App\Http\Middleware\DashboardAccess;
 use App\Http\Middleware\ResponseHeaders;
 use Illuminate\Support\Facades\Route;
@@ -29,6 +30,10 @@ Route::middleware(ResponseHeaders::class)->group(function (): void {
             Route::get('/{id}/edit', 'edit')->whereNumber('id')->middleware(DashboardAccess::class.':user.edit')->name('edit');
             Route::put('/{id}', 'update')->whereNumber('id')->middleware(DashboardAccess::class.':user.edit')->name('update');
             Route::delete('/{id}', 'destroy')->whereNumber('id')->middleware(DashboardAccess::class.':user.delete')->name('destroy');
+        });
+        Route::prefix('wallet')->name('wallet.')->middleware(DashboardAccess::class.':wallet')->group(function (): void {
+            Route::get('/', [WalletController::class, 'index'])->name('index');
+            Route::post('/run', [WalletController::class, 'run'])->name('run');
         });
         Route::prefix('financial')->name('financial.')->middleware(DashboardAccess::class.':view.financial')->group(function (): void {
             Route::match(['GET', 'POST'], '/', [FinanceController::class, 'index'])->name('index');

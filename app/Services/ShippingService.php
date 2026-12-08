@@ -49,7 +49,7 @@ final class ShippingService
         return $payload;
     }
 
-    public function shipping(string $service, array $values, object $input, int $timeout): array {
+    public function prepare(string $service, array $values, object $input): array {
         $id = $input->endpoint ?? null;
         $endpoint = is_string($id) ? ($this->catalog->endpoints($service)[$id] ?? null) : null;
         if (!$endpoint) throw new AppError(404, 'مسیر تست پیدا نشد.');
@@ -70,8 +70,19 @@ final class ShippingService
                 throw new AppError(400, 'بدنه درخواست باید JSON معتبر باشد.');
             }
         }
+        return ['url' => $url, 'method' => $endpoint['method'], 'body' => $body];
+    }
+
+    public function send(array $request, ?string $auth, int $timeout): array {
         $start = hrtime(true);
-        $result = $this->client->upstream($url, $start + $timeout * 1_000_000_000, $endpoint['method'], $values['auth'] ?? null, $body);
+        $result = $this->client->upstream($request['url'], $start + $timeout * 1_000_000_000,
+            $request['method'], $auth, $request['body']);
+        return $result + ['ms' => (int) round((hrtime(true) - $start) / 1e6), 'url' => $request['url']];
+    }
+
+    public function shipping(string $service, array $values, object $input, int $timeout): array {
+        $id = $input->endpoint ?? null;
+        $result = $this->send($this->prepare($service, $values, $input), $values['auth'] ?? null, $timeout);
         $data = $result['status'] >= 200 && $result['status'] < 300 ? json_decode($result['body'], true) : null;
         $entries = $data['entries'] ?? [];
         $first = $entries['list'][0] ?? [];
@@ -100,6 +111,6 @@ final class ShippingService
                 $fill('hash', ($service === 'tipax' ? ($first['hash_raw'] ?? null) : null) ?: ($first['hash'] ?? null));
             }
         }
-        return $result + ['ms' => (int) round((hrtime(true) - $start) / 1e6), 'url' => $url, 'captured' => (object) $captured];
+        return $result + ['captured' => (object) $captured];
     }
 }

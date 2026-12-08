@@ -7,7 +7,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{{ $title }} | تاپین</title>
   <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-  <link rel="stylesheet" href="{{ asset('style.css') }}?v=6">
+  <link rel="stylesheet" href="{{ asset('style.css') }}?v=7">
   @stack('head')
 </head>
 @php($navigationAccess = \App\Http\Middleware\DashboardAccess::permissions(request()))
@@ -19,7 +19,7 @@
         <span>تاپین<span class="brand-caption">میز کار عملیات</span></span>
       </a>
       <nav class="section-nav" aria-label="بخش‌های داشبورد">
-        @foreach (['home' => ['home', 'خانه', 'خانه', null], 'postal' => ['postal', 'تست API تاپین', 'تست API', 'postal'], 'woocommerce' => ['woocommerce', 'بررسی ووکامرس', 'ووکامرس', 'view.woo'], 'financial' => ['financial.index', 'گزارش‌گیری مالی', 'گزارش مالی', 'view.financial'], 'users' => ['users.index', 'کاربران', 'کاربران', 'users']] as $key => [$route, $label, $compactLabel, $permission])
+        @foreach (['home' => ['home', 'خانه', 'خانه', null], 'postal' => ['postal', 'تست API تاپین', 'تست API', 'postal'], 'woocommerce' => ['woocommerce', 'بررسی ووکامرس', 'ووکامرس', 'view.woo'], 'financial' => ['financial.index', 'گزارش‌گیری مالی', 'گزارش مالی', 'view.financial'], 'wallet' => ['wallet.index', 'بررسی کسر کیف پول', 'کیف پول', 'wallet'], 'users' => ['users.index', 'کاربران', 'کاربران', 'users']] as $key => [$route, $label, $compactLabel, $permission])
           @continue($permission !== null && !$navigationAccess?->allows($permission))
           <a href="{{ $key === 'home' ? rtrim(route($route), '/') . '/' : route($route) }}" aria-label="{{ $label }}" @if($section === $key) aria-current="page" @endif>
             @include('partials.icon', ['icon' => $key])

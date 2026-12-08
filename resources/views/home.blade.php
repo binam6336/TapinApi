@@ -19,6 +19,7 @@
     ['postal', 'postal', 'postal', 'تست API تاپین', 'تست درخواست‌های پست، تیپاکس و قطاربار'],
     ['woocommerce', 'woocommerce', 'view.woo', 'بررسی ووکامرس', 'بررسی اتصال فروشگاه و مدیریت سفارش‌ها'],
     ['financial.index', 'financial', 'view.financial', 'گزارش‌گیری مالی', 'مغایرت‌گیری کیف پول و دریافت گزارش Excel'],
+    ['wallet.index', 'wallet', 'wallet', 'بررسی کسر کیف پول', 'مقایسهٔ شارژ فروشگاه قبل و بعد از ثبت سفارش پست'],
     ['users.index', 'users', 'users', 'کاربران', 'تعریف حساب و تنظیم دسترسی‌ها'],
   ] as [$route, $icon, $permission, $label, $description])
     @continue(!$homeAccess->allows($permission))
@@ -31,7 +32,7 @@
     </a>
   @endforeach
 </nav>
-@if(!$homeAccess->allows('postal') && !$homeAccess->allows('view.woo') && !$homeAccess->allows('view.financial') && !$homeAccess->allows('users'))
+@if(!$homeAccess->allows('postal') && !$homeAccess->allows('view.woo') && !$homeAccess->allows('view.financial') && !$homeAccess->allows('wallet') && !$homeAccess->allows('users'))
   <p class="panel muted">برای این حساب هنوز دسترسی‌ای تعریف نشده است.</p>
 @endif
 @endsection

@@ -2,7 +2,7 @@
   "name": "tapin-api",
   "private": true,
   "scripts": {
-    "build": "node --check public/finance/upload.js && node --check public/finance/filter.js && node --input-type=module --check < public/app.js",
+    "build": "node --check public/finance/upload.js && node --check public/finance/filter.js && node --check public/wallet.js && node --input-type=module --check < public/app.js",
     "test:browser": "node tests/browser.mjs"
   },
   "devDependencies": {

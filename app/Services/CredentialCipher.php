@@ -7,6 +7,15 @@ use RuntimeException;
 
 final class CredentialCipher
 {
+    public static function configuredKey(): string
+    {
+        $key = config('tapin.database_key');
+        if (!preg_match('/^[0-9a-f]{64}$/iD', $key)) {
+            throw new AppError(500, 'کلید ۶۴ کاراکتری DATABASE_KEY را در .env تنظیم کنید.');
+        }
+        return hex2bin($key);
+    }
+
     public function seal(array $values, string $key): string {
         $nonce = random_bytes(12);
         $ciphertext = openssl_encrypt(json_encode((object) $values, JSON_THROW_ON_ERROR),

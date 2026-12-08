@@ -124,6 +124,7 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 .home-card-postal { --card-color: #f5bb68; }
 .home-card-woocommerce { --card-color: #d3b9f1; }
 .home-card-financial { --card-color: #9ce5c8; }
+.home-card-wallet { --card-color: #f5bb68; }
 .home-card-users { --card-color: #9bd6f3; }
 .home-card:hover { background: var(--surface); border-color: var(--card-color); transform: translateY(-2px); }
 .card-top { display: flex; align-items: center; justify-content: space-between; }
@@ -375,3 +376,16 @@ dialog::backdrop { background: #070a10c2; backdrop-filter: blur(2px); }
 .permission-grid label { display: flex; align-items: center; gap: 8px; color: var(--text); }
 .permission-grid input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 .user-row .actions { margin: 0; }
+
+.wallet-form, .wallet-result { display: grid; gap: 14px; margin-block-start: 18px; }
+.wallet-result h2 { margin: 0; }
+.wallet-form code { overflow-wrap: anywhere; }
+.wallet-form textarea { resize: vertical; }
+.wallet-form .actions { margin: 0; }
+.wallet-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; margin: 0; }
+.wallet-metrics dd { margin: 6px 0 0; font-size: clamp(17px, 2.8vw, 23px); font-weight: 720; }
+.wallet-metrics small { color: var(--muted); }
+.wallet-difference { border-color: #745a3a; }
+.wallet-difference dd { color: var(--accent); }
+.wallet-id { margin-block: 8px; overflow-wrap: anywhere; }
+.wallet-result pre { white-space: pre-wrap; overflow-wrap: anywhere; }

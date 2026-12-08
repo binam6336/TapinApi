@@ -28,6 +28,13 @@ final class ConnectionStore
         return $statement;
     }
 
+    public function profile(PDO $db, string $service, int $id): array
+    {
+        $profile = $this->query($db, 'SELECT name, data FROM profiles WHERE service = ? AND id = ?', [$service, $id])->fetch();
+        if ($profile === false) throw new AppError(404, 'اتصال ذخیره‌شده پیدا نشد.');
+        return $profile;
+    }
+
     public function requestDrafts(object $input, string $service, string $key): mixed {
         $profileId = $input->profileId ?? null;
         $operation = $input->operation ?? 'save';

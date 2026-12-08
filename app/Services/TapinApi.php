@@ -26,11 +26,7 @@ final class TapinApi
 
     public function api(Request $request, string $method, string $service, string $action): mixed {
         DashboardAccess::requirePermission($request, "view.$service");
-        $hexKey = config('tapin.database_key');
-        if (!preg_match('/^[0-9a-f]{64}$/iD', $hexKey)) {
-            throw new AppError(500, 'کلید ۶۴ کاراکتری DATABASE_KEY را در .env تنظیم کنید.');
-        }
-        $key = hex2bin($hexKey);
+        $key = CredentialCipher::configuredKey();
         if ($action === 'drafts') {
             if ($service === 'woo') throw new AppError(404, 'مسیر پیدا نشد.');
             $input = $method === 'GET' ? (object) ['operation' => 'load'] : $this->input->read($request);
@@ -70,8 +66,7 @@ final class TapinApi
         $values = [];
         $previous = null;
         if ($id !== null) {
-            $row = $this->store->query($db, 'SELECT name, data FROM profiles WHERE service = ? AND id = ?', [$service, $id])->fetch();
-            if ($row === false) throw new AppError(404, 'اتصال ذخیره‌شده پیدا نشد.');
+            $row = $this->store->profile($db, $service, $id);
             $previous = $row['data'];
             $values = $this->cipher->unseal($previous, $key);
             if ($action === 'profile-details') {
