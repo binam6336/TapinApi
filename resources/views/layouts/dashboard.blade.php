@@ -7,7 +7,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{{ $title }} | تاپین</title>
   <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-  <link rel="stylesheet" href="{{ asset('style.css') }}?v=3">
+  <link rel="stylesheet" href="{{ asset('style.css') }}?v=4">
   @stack('head')
 </head>
 <body data-section="{{ $section }}" data-postal="{{ route('postal') }}" data-woocommerce="{{ route('woocommerce') }}">

@@ -119,7 +119,7 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 .test-tools .actions button { font-size: 12px; }
 .scope-panel { background: linear-gradient(140deg, #24202b, var(--panel) 70%); }
 .full { grid-column: 1/-1; }
-.home-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; margin-block-start: 20px; }
+.home-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; margin-block-start: 20px; }
 .home-card { display: grid; align-content: space-between; gap: 19px; min-height: 166px; border-block-start: 2px solid color-mix(in srgb, var(--card-color) 67%, var(--border)); transition: background .16s, border-color .16s, transform .16s; }
 .home-card-postal { --card-color: #f5bb68; }
 .home-card-woocommerce { --card-color: #d3b9f1; }
@@ -309,10 +309,10 @@ dialog::backdrop { background: #070a10c2; backdrop-filter: blur(2px); }
 @media (max-width: 1050px) {
   .shell { grid-template-columns: 208px minmax(0, 1fr); }
   .workspace { grid-template-columns: minmax(0, 1fr); }
-  .home-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 850px) {
   .shell { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .home-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sidebar { position: relative; min-height: auto; gap: 13px; padding: 12px clamp(14px, 3vw, 26px); border-inline-end: 0; border-block-end: 1px solid var(--border); }
   .brand { font-size: 19px; padding: 0; }
   .brand-mark { inline-size: 34px; block-size: 34px; }
