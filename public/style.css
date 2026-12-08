@@ -124,7 +124,6 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 .home-card-postal { --card-color: #f5bb68; }
 .home-card-woocommerce { --card-color: #d3b9f1; }
 .home-card-financial { --card-color: #9ce5c8; }
-.home-card-assistant { --card-color: #9bd6f3; }
 .home-card:hover { background: var(--surface); border-color: var(--card-color); transform: translateY(-2px); }
 .card-top { display: flex; align-items: center; justify-content: space-between; }
 .home-icon, .card-arrow { display: grid; place-items: center; color: var(--card-color); }
@@ -316,7 +315,7 @@ dialog::backdrop { background: #070a10c2; backdrop-filter: blur(2px); }
   .sidebar { position: relative; min-height: auto; gap: 13px; padding: 12px clamp(14px, 3vw, 26px); border-inline-end: 0; border-block-end: 1px solid var(--border); }
   .brand { font-size: 19px; padding: 0; }
   .brand-mark { inline-size: 34px; block-size: 34px; }
-  .section-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+  .section-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
   .section-nav a { justify-content: center; gap: 6px; text-align: center; padding-inline: 5px; }
   .section-nav a[aria-current="page"]::before { inset: auto 22% -1px; width: auto; height: 2px; }
   .logout { position: absolute; inset-block-start: 11px; inset-inline-end: clamp(14px, 3vw, 26px); }

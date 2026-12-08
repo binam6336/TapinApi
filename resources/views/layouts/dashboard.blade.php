@@ -7,7 +7,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{{ $title }} | تاپین</title>
   <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-  <link rel="stylesheet" href="{{ asset('style.css') }}?v=4">
+  <link rel="stylesheet" href="{{ asset('style.css') }}?v=5">
   @stack('head')
 </head>
 <body data-section="{{ $section }}" data-postal="{{ route('postal') }}" data-woocommerce="{{ route('woocommerce') }}">
@@ -18,7 +18,7 @@
         <span>تاپین<span class="brand-caption">میز کار عملیات</span></span>
       </a>
       <nav class="section-nav" aria-label="بخش‌های داشبورد">
-        @foreach (['home' => ['home', 'خانه', 'خانه'], 'postal' => ['postal', 'تست API تاپین', 'تست API'], 'woocommerce' => ['woocommerce', 'بررسی ووکامرس', 'ووکامرس'], 'financial' => ['financial.index', 'گزارش‌گیری مالی', 'گزارش مالی'], 'assistant' => ['assistant.index', 'دستیار دانشنامه', 'دستیار']] as $key => [$route, $label, $compactLabel])
+        @foreach (['home' => ['home', 'خانه', 'خانه'], 'postal' => ['postal', 'تست API تاپین', 'تست API'], 'woocommerce' => ['woocommerce', 'بررسی ووکامرس', 'ووکامرس'], 'financial' => ['financial.index', 'گزارش‌گیری مالی', 'گزارش مالی']] as $key => [$route, $label, $compactLabel])
           <a href="{{ $key === 'home' ? rtrim(route($route), '/') . '/' : route($route) }}" aria-label="{{ $label }}" @if($section === $key) aria-current="page" @endif>
             @include('partials.icon', ['icon' => $key])
             <span class="nav-label">{{ $label }}</span>

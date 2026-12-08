@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\TapinController;
 use App\Http\Middleware\DashboardAccess;
@@ -14,15 +13,6 @@ Route::middleware(ResponseHeaders::class)->group(function (): void {
     Route::post('/logout', [DashboardController::class, 'logout'])->name('logout');
 
     Route::middleware(DashboardAccess::class)->group(function (): void {
-        Route::prefix('assistant')->name('assistant.')->group(function (): void {
-            Route::view('/', 'assistant')->name('index');
-            Route::post('/chat', [AssistantController::class, 'chat'])->middleware('throttle:20,1')->name('chat');
-            Route::get('/knowledge', [AssistantController::class, 'index'])->name('knowledge');
-            Route::get('/knowledge/{id}', [AssistantController::class, 'show'])->whereNumber('id')->name('entry');
-            Route::patch('/knowledge/{id}', [AssistantController::class, 'update'])->whereNumber('id')->name('update');
-            Route::delete('/knowledge/{id}', [AssistantController::class, 'destroy'])->whereNumber('id')->name('destroy');
-            Route::match(['GET', 'PUT'], '/rules', [AssistantController::class, 'rules'])->name('rules');
-        });
         Route::view('/postal', 'tester', ['section' => 'postal'])->name('postal');
         Route::view('/woocommerce', 'tester', ['section' => 'woocommerce'])->name('woocommerce');
         Route::match(['GET', 'POST'], '/api/{service}/{action}', TapinController::class)

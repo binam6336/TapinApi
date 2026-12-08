@@ -18,7 +18,6 @@
     ['postal', 'postal', 'تست API تاپین', 'تست درخواست‌های پست، تیپاکس و قطاربار'],
     ['woocommerce', 'woocommerce', 'بررسی ووکامرس', 'بررسی اتصال فروشگاه و مدیریت سفارش‌ها'],
     ['financial.index', 'financial', 'گزارش‌گیری مالی', 'مغایرت‌گیری کیف پول و دریافت گزارش Excel'],
-    ['assistant.index', 'assistant', 'دستیار دانشنامه', 'پاسخ‌گویی و ثبت دانش از داخل گفتگو'],
   ] as [$route, $icon, $label, $description])
     <a class="panel home-card home-card-{{ $icon }}" href="{{ route($route) }}">
       <div class="card-top">
