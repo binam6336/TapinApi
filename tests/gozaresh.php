@@ -97,6 +97,13 @@ foreach (['تایید مدیر مالی', 'تأیید مدیر مالی', 'قب�
         [$report['errors'], $report['balance'], array_column($report['details'][0]['events'], 'type')]);
 }
 
+foreach ([[$online, 0, -150000], [$cod, 0, -150000], [$cod, 900, 0]] as [$method, $prepaid, $balance]) {
+    $input = order($method, 'اشتباه در آماده به ارسال', $prepaid);
+    $report = $reconciliation->calculate([6=>$input], [], []);
+    check('اشتباه در آماده به ارسال بدون تسویه یا بستانکاری', $input, [[], $balance, 0, 0],
+        [$report['errors'], $report['balance'], $report['totals']['settledCod'], $report['totals']['postalReceivable']]);
+}
+
 $summaryOrders = [
     2=>order($online, 'توزیع شد'),
     3=>order($cod, 'تأیید مدیر مالی'),
