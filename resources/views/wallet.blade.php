@@ -1,6 +1,6 @@
 @extends('layouts.dashboard', ['section' => 'wallet', 'title' => 'بررسی کسر کیف پول'])
 @push('head')
-<script type="module" src="{{ asset('wallet.js') }}?v=2"></script>
+<script type="module" src="{{ asset('wallet.js') }}?v=3"></script>
 @endpush
 @section('content')
 <header class="hero service-hero">
@@ -47,7 +47,7 @@
   <p class="status" id="wallet-balance-status"></p>
   <section class="panel" aria-labelledby="wallet-response-title">
     <div class="topline"><h2 id="wallet-response-title">پاسخ ثبت سفارش</h2><span class="badge" id="wallet-http" hidden></span></div>
-    <p class="muted wallet-id">شناسهٔ دستی سفارش <bdi id="wallet-manual-id"></bdi></p>
+    <p class="muted wallet-id" id="wallet-manual-id-row" hidden>شناسهٔ دستی سفارش <bdi id="wallet-manual-id"></bdi></p>
     <pre id="wallet-response" dir="ltr" tabindex="0"></pre>
   </section>
 </section>

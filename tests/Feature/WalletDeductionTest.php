@@ -94,6 +94,21 @@ final class WalletDeductionTest extends TestCase
         ], $fixture->calls);
     }
 
+    public function test_default_wallet_order_is_sent_without_a_manual_id(): void
+    {
+        $input = $this->input();
+        $input['body'] = '{"shop_id":"{{shop_id}}","pay_type":1}';
+        $fixture = $this->fixture([
+            $this->reply(['credit'=>1000]),
+            $this->reply(['total_price'=>700, 'order_id'=>42]),
+            $this->reply(['credit'=>700]),
+        ]);
+
+        $this->postJson('/wallet/run', $input)->assertOk()
+            ->assertJsonPath('manualId', null)->assertJsonPath('deducted', 300);
+        self::assertSame(['shop_id'=>'saved-shop-id', 'pay_type'=>1], $fixture->calls[1][3]);
+    }
+
     public function test_successful_tapin_response_accepts_integral_numbers_in_provider_formats(): void
     {
         $input = $this->input();

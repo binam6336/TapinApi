@@ -33,8 +33,8 @@ final class WalletDeduction
             throw new AppError(400, 'شناسهٔ فروشگاه را در اتصال یا JSON ثبت سفارش وارد کنید.');
         }
         $manualId = $payload->manual_id ?? null;
-        if (!is_string($manualId) || trim($manualId) === '') {
-            throw new AppError(400, 'شناسهٔ دستی یکتای سفارش (manual_id) را در JSON وارد کنید.');
+        if ($manualId !== null && (!is_string($manualId) || trim($manualId) === '')) {
+            throw new AppError(400, 'مقدار manual_id در صورت وارد شدن باید رشته‌ای غیرخالی باشد.');
         }
         $credit = $this->shipping->prepare('post', [], (object) [
             'endpoint'=>'credit', 'body'=>json_encode(['shop_id'=>(string) $shop], JSON_THROW_ON_ERROR),
@@ -46,7 +46,7 @@ final class WalletDeduction
         return $result;
     }
 
-    private function measure(array $credit, array $register, string $auth, int $timeout, string $manualId): array
+    private function measure(array $credit, array $register, string $auth, int $timeout, ?string $manualId): array
     {
         $initial = $this->credit($credit, $auth, $timeout);
         if (isset($initial['error'])) {
@@ -73,10 +73,10 @@ final class WalletDeduction
                 $orderState = 'rejected';
                 $orderError = 'تاپین ثبت را نپذیرفت. جزئیات را در پاسخ ثبت سفارش ببینید.';
             } else {
-                $orderError = 'نتیجهٔ ثبت قطعی نیست. پیش از ارسال مجدد، سفارش را با همین شناسه در تاپین بررسی کنید.';
+                $orderError = 'نتیجهٔ ثبت قطعی نیست. پیش از ارسال مجدد، وضعیت سفارش را در پنل تاپین بررسی کنید.';
             }
         } catch (AppError $error) {
-            $orderError = $error->getMessage().' نتیجهٔ ثبت قطعی نیست. سفارش را با همین شناسه در تاپین بررسی کنید.';
+            $orderError = $error->getMessage().' نتیجهٔ ثبت قطعی نیست. وضعیت سفارش را در پنل تاپین بررسی کنید.';
         }
 
         $final = $this->credit($credit, $auth, $timeout);

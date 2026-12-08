@@ -118,7 +118,8 @@ function showResult(data) {
   }
   const balanceMessage = data.balanceError ?? (data.deducted < 0 ? 'موجودی پس از درخواست افزایش یافته است.' : '');
   report(byId('balance-status'), balanceMessage, data.balanceError ? 'error' : 'muted');
-  byId('manual-id').textContent = data.manualId;
+  byId('manual-id-row').hidden = !data.manualId;
+  byId('manual-id').textContent = data.manualId ?? '';
   const http = byId('http');
   http.hidden = !data.order;
   if (data.order) http.textContent = 'HTTP ' + data.order.status + ' · ' + number.format(data.order.ms) + ' ms';
@@ -131,13 +132,11 @@ function showResult(data) {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (submit.disabled) return;
-  let fields;
-  try { fields = payload(); } catch (error) {
+  try { payload(); } catch (error) {
     report(status, error.message, 'error');
     return;
   }
   if (!window.confirm('این درخواست یک سفارش واقعی در تاپین ثبت می‌کند. ادامه می‌دهید؟')) return;
-  if (fields.manual_id == null || fields.manual_id === '') assignId(fields);
   running = true;
   refreshControls();
   resultPanel.hidden = creditFailurePanel.hidden = true;
@@ -149,7 +148,7 @@ form.addEventListener('submit', async event => {
     }, AbortSignal.timeout((timeout * 3 + 8) * 1000)));
   } catch (error) {
     const text = error.name === 'TimeoutError' || error instanceof TypeError
-      ? 'پاسخ کامل از سرور نرسید. پیش از ارسال دوباره، سفارش را با همان شناسهٔ دستی بررسی کنید.'
+      ? 'پاسخ کامل از سرور نرسید. پیش از ارسال دوباره، وضعیت سفارش را در پنل تاپین بررسی کنید.'
       : error.message;
     report(status, text, 'error');
     showBalanceFailure(error.balanceFailure);
