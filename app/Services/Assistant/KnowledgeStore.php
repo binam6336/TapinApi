@@ -50,22 +50,31 @@ final class KnowledgeStore
         return $this->database->table(self::TABLE);
     }
 
-    public function retrieve(string $message): array
+    public function retrieve(string $message, string $topic = ''): array
     {
         $terms = KnowledgeText::terms($message);
-        $boolean = implode(' ', array_map(static fn ($term) => $term.'*', $terms));
+        $context = array_slice(array_values(array_diff(KnowledgeText::terms($topic), $terms)), 0, 6);
+        $boolean = implode(' ', array_map(static fn ($term) => $term.'*', [...$terms, ...$context]));
         $exact = KnowledgeText::key($message);
-        $query = $this->query()->select('id', 'title', 'body', 'kind', 'source_id');
-        $rows = (clone $query)->where('title_key', $exact)->orderByDesc('id')->limit(6)->get();
-        if ($rows->isEmpty() && $boolean !== '') {
-            $rows = $query->whereRaw('MATCH(search_text) AGAINST (? IN BOOLEAN MODE)', [$boolean])
-                ->orderByRaw('MATCH(search_text) AGAINST (? IN BOOLEAN MODE) DESC', [$boolean])
-                ->orderByDesc('id')->limit(6)->get();
-        }
-        return $rows->map(static fn ($row) => [
-            'id' => $row->id, 'title' => $row->title, 'kind' => $row->kind,
-            'body' => KnowledgeText::excerpt($row->body, $terms), 'source_id' => $row->source_id,
-        ])->all();
+        $query = $this->query()->select('id', 'title', 'body', 'kind', 'source_id', 'title_key');
+        $exactRows = (clone $query)->where('title_key', $exact)->orderByDesc('id')->limit(6)->get();
+        $matches = $boolean === '' ? collect() : $query
+            ->whereRaw('MATCH(search_text) AGAINST (? IN BOOLEAN MODE)', [$boolean])
+            ->orderByRaw('MATCH(search_text) AGAINST (? IN BOOLEAN MODE) DESC', [$boolean])
+            ->orderByDesc('id')->limit(24)->get();
+
+        return $exactRows->concat($matches)->unique('id')->map(static function ($row) use ($exact, $terms, $context) {
+            $row->exact = $row->title_key === $exact;
+            $row->score = 3 * KnowledgeText::coverage($row->title, $terms)
+                + 2 * KnowledgeText::coverage($row->body, $terms)
+                + 2 * KnowledgeText::coverage($row->title, $context)
+                + KnowledgeText::coverage($row->body, $context);
+            return $row;
+        })->sortByDesc(static fn ($row) => [$row->exact, $row->score])
+            ->take(6)->values()->map(static fn ($row) => [
+                'id' => $row->id, 'title' => $row->title, 'kind' => $row->kind,
+                'body' => KnowledgeText::excerpt($row->body, $terms, $context), 'source_id' => $row->source_id,
+            ])->all();
     }
 
     public function preferences(): array

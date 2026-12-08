@@ -33,16 +33,9 @@ final class ChatAssistant
         }
         $bulk = isset($attachment['text']) || ($attachment === null && mb_strlen($message) > 1400);
         $blocks = $bulk ? KnowledgeIngest::blocks($attachment['text'] ?? $message) : [];
-        $query = $message;
-        if (count(KnowledgeText::terms($query)) < 3) {
-            foreach (array_reverse($history) as $turn) {
-                if ($turn['role'] === 'user') {
-                    $query .= "\n".$turn['content'];
-                    break;
-                }
-            }
-        }
-        $records = $this->store->retrieve(mb_substr($query, 0, 4000));
+        $query = mb_substr($message, 0, 4000);
+        $topic = $this->followupTopic($query, $history);
+        $records = $this->store->retrieve($query, $topic);
         $context = json_encode(['knowledge' => $records, 'preferences' => $preferences],
             JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
         $userContent = $message;
@@ -70,22 +63,45 @@ final class ChatAssistant
             throw new AppError(502, 'مدل پاسخ را در قالب مورد انتظار برنگرداند. دوباره تلاش کنید.');
         }
 
-        $sourceIds = is_array($parsed['sources'] ?? null) ? $parsed['sources'] : [];
+        $sourceIds = [];
+        foreach (is_array($parsed['sources'] ?? null) ? $parsed['sources'] : [] as $id) {
+            if (is_int($id) || (is_string($id) && ctype_digit($id))) $sourceIds[(string) $id] = true;
+        }
         $sources = [];
         foreach ($records as $record) {
-            if (in_array((int) $record['id'], $sourceIds, true)) {
+            if (isset($sourceIds[$record['id']])) {
                 $id = $record['source_id'] ?? $record['id'];
                 $sources[$id] = ['id' => $id, 'title' => $record['title']];
             }
         }
         $memory = $parsed['memory'] ?? null;
-        $change = $this->remember($memory, $message, $preferences, $records);
+        $change = ($memory['type'] ?? null) === 'qa' && $topic !== ''
+            ? [] : $this->remember($memory, $message, $preferences, $records);
         if (($memory['type'] ?? null) === 'records' && $preferences['auto_learn'] && $blocks
             && ($attachment === null || $attachment['fresh'])) {
             $entries = KnowledgeIngest::entries($memory['entries'] ?? null, $blocks);
             if ($entries) $change = ['saved' => $this->store->save($entries)];
         }
         return ['answer' => $answer, 'sources' => array_values($sources)] + $change;
+    }
+
+    private function followupTopic(string $message, array $history): string
+    {
+        $normalized = trim(KnowledgeText::normalize($message));
+        $terms = KnowledgeText::terms($normalized);
+        $reference = preg_match('/(?:^|\s)(?:همون|همان|این یکی|اون یکی|این حالت|اون حالت|مورد قبلی|جزئیاتش|شرایطش|مدتش|هزینهش)(?=[\s؟?!،.]|$)/u', $normalized);
+        if (!$terms && !$reference && !preg_match('/[؟?]|(?:چی|چند|کدوم|چطور|چقدره|چنده)\s*[.!؟?]*$/u', $normalized)) return '';
+        if (count($terms) >= 3 && !$reference) return '';
+
+        $topics = [];
+        foreach (array_reverse($history) as $turn) {
+            if ($turn['role'] !== 'user') continue;
+            $prior = KnowledgeText::terms($turn['content']);
+            if (!$prior) continue;
+            $topics[] = implode(' ', $prior);
+            if (count($prior) >= 3 || count($topics) >= 2) break;
+        }
+        return implode(' ', $topics);
     }
 
     private function remember(mixed $memory, string $message, array $preferences, array $records): array

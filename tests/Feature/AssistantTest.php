@@ -17,8 +17,9 @@ final class AssistantTest extends TestCase
 {
     private bool $started = false;
     private ?int $committedEntry = null;
+    private array $searchEntries = [];
 
-    private function prepare(bool $seedSearch = false): void
+    private function prepare(bool $seedSearch = false, array $entries = []): void
     {
         if (getenv('TAPIN_TEST_MYSQL') !== '1') $this->markTestSkipped('Use an isolated MySQL database with TAPIN_TEST_MYSQL=1.');
         config([
@@ -32,6 +33,11 @@ final class AssistantTest extends TestCase
             app(KnowledgeStore::class)->save([['title'=>'زمان آزمایشی ارسال', 'body'=>'زمان آزمایشی ارسال: دوشنبه', 'kind'=>'note']]);
             $this->committedEntry = (int) DB::table(KnowledgeStore::TABLE)->where('title', 'زمان آزمایشی ارسال')->value('id');
         }
+        if ($entries) {
+            app(KnowledgeStore::class)->save($entries);
+            $this->searchEntries = DB::table(KnowledgeStore::TABLE)->whereIn('title', array_column($entries, 'title'))
+                ->pluck('id', 'title')->all();
+        }
         DB::beginTransaction();
         $this->started = true;
         $this->putJson('/assistant/rules', ['instructions'=>'', 'auto_learn'=>true, 'auto_correct'=>true])->assertOk();
@@ -41,6 +47,7 @@ final class AssistantTest extends TestCase
     {
         if ($this->started) DB::rollBack();
         if ($this->committedEntry !== null) DB::table(KnowledgeStore::TABLE)->where('id', $this->committedEntry)->delete();
+        if ($this->searchEntries) DB::table(KnowledgeStore::TABLE)->whereIn('id', $this->searchEntries)->delete();
         parent::tearDown();
     }
 
@@ -120,6 +127,55 @@ final class AssistantTest extends TestCase
             ->assertOk()->assertJsonPath('body', 'جمعه');
         $this->deleteJson('/assistant/knowledge/'.$id)->assertOk();
         $this->getJson('/assistant/knowledge/'.$id)->assertNotFound();
+    }
+
+    public function test_exact_question_keeps_complementary_sources_and_retrieves_the_relevant_passage(): void
+    {
+        $question = 'شرایط مرجوعی کالاهای سفارشی چیست؟';
+        $guide = 'استثنای کارگاه آزمایشی';
+        $evidence = 'مرجوعی كالای سفارشی فقط تا سه روز پس از تحویل پذیرفته می‌شود.';
+        $this->prepare(entries: [
+            ['title'=>$question, 'body'=>'رسید خرید برای مرجوعی لازم است.', 'kind'=>'qa'],
+            ['title'=>$guide, 'body'=>"شرح مرجوعی کلی. ".str_repeat('شرح خدمات کارگاه و بسته‌بندی. ', 160).$evidence,
+                'kind'=>'note'],
+            ['title'=>'شیوه بسته‌بندی مرجوعی در کارگاه', 'body'=>str_repeat('مرجوعی ', 300), 'kind'=>'note'],
+        ]);
+        $source = $this->searchEntries[$guide];
+        Http::fakeSequence('model.example.test/*')->push($this->response([
+            'answer'=>'با رسید خرید و تا سه روز پس از تحویل.', 'sources'=>[(string) $source, 999999999], 'memory'=>null,
+        ]));
+        $response = $this->postJson('/assistant/chat', ['message'=>$question])->assertOk()
+            ->assertJsonPath('sources.0.id', $source)->assertJsonCount(1, 'sources');
+        self::assertStringContainsString('سه روز', $response->json('answer'));
+        Http::assertSent(static function ($request) use ($question, $guide, $evidence): bool {
+            $prompt = $request['messages'][0]['content'];
+            preg_match('/<reference_data>\n(.*?)\n<\/reference_data>/s', $prompt, $match);
+            $knowledge = json_decode($match[1], true)['knowledge'];
+            return $knowledge[0]['title'] === $question
+                && $knowledge[1]['title'] === $guide && str_contains($knowledge[1]['body'], $evidence);
+        });
+        Http::assertSentCount(1);
+    }
+
+    public function test_followup_recovers_the_topic_without_saving_a_contextless_question(): void
+    {
+        $title = 'تمدید آزمایشی قرارداد نمایندگی';
+        $answer = 'هزینه تمدید قرارداد نمایندگی شعبه شهرستان هفتصد هزار ریال است.';
+        $this->prepare(entries: [['title'=>$title, 'body'=>$answer, 'kind'=>'note']]);
+        $source = $this->searchEntries[$title];
+        Http::fakeSequence('model.example.test/*')->push($this->response([
+            'answer'=>$answer, 'sources'=>[$source], 'memory'=>['type'=>'qa', 'id'=>$source, 'quote'=>$answer],
+        ]));
+        $this->postJson('/assistant/chat', [
+            'message'=>'برای شهرستان چقدره؟',
+            'history'=>[
+                ['role'=>'user', 'content'=>'مراحل تمدید قرارداد نمایندگی چیست؟'],
+                ['role'=>'assistant', 'content'=>'اول درخواست تمدید ارسال کنید.'],
+                ['role'=>'user', 'content'=>'هزینه‌اش چطور؟'],
+                ['role'=>'assistant', 'content'=>'به محل شعبه بستگی دارد.'],
+            ],
+        ])->assertOk()->assertJsonPath('sources.0.id', $source)->assertJsonMissingPath('saved');
+        Http::assertSentCount(1);
     }
 
     public function test_long_message_is_learned_without_a_save_command(): void

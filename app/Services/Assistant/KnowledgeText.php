@@ -18,9 +18,17 @@ final class KnowledgeText
 
     public static function terms(string $query): array
     {
-        $terms = array_filter(self::words($query), static fn (string $word) =>
-            mb_strlen($word) >= 3 && mb_strlen($word) <= 56
-            && !in_array($word, ['برای', 'چطور', 'چگونه', 'چیست', 'است', 'هست', 'میشه', 'شود', 'این', 'اون', 'یک', 'درباره', 'مورد', 'سلام'], true));
+        $terms = [];
+        foreach (self::words($query) as $word) {
+            if (mb_strlen($word) < 3 || mb_strlen($word) > 56 || in_array($word, [
+                'برای', 'چطور', 'چگونه', 'چیست', 'است', 'هست', 'میشه', 'شود', 'این', 'اون', 'یک',
+                'درباره', 'مورد', 'سلام', 'لطفا', 'لطفاً', 'بگو', 'بگید', 'کدام', 'کدوم', 'چقدر',
+                'چقدره', 'چنده', 'چند', 'کنم', 'کنید', 'اگر', 'حالا', 'باید', 'آیا', 'پاسخ', 'سوال', 'پرسش',
+                'جزئیاتش', 'شرایطش', 'توضیحش', 'مدتش', 'ممنون', 'مرسی',
+            ], true)) continue;
+            $stem = preg_replace('/(?:هایی|های|ها)$/u', '', $word);
+            $terms[] = mb_strlen($stem) >= 3 ? $stem : $word;
+        }
         return array_slice(array_values(array_unique($terms)), 0, 12);
     }
 
@@ -29,18 +37,35 @@ final class KnowledgeText
         return hash('sha256', implode(' ', self::words($text)));
     }
 
-    public static function excerpt(string $body, array $terms): string
+    public static function coverage(string $text, array $terms): int
     {
-        if (mb_strlen($body) <= 1600) return $body;
-        $normalized = self::normalize($body);
+        $text = self::normalize($text);
+        $matches = 0;
         foreach ($terms as $term) {
-            $position = mb_strpos($normalized, $term);
-            if ($position !== false) {
-                $start = max(0, $position - 420);
-                return ($start ? '…' : '').mb_substr($body, $start, 1550).'…';
-            }
+            // Match the word start, as in the full-text prefix query.
+            $matches += preg_match('/(?<![\p{L}\p{N}])'.preg_quote($term, '/').'/u', $text);
         }
-        return mb_substr($body, 0, 1550).'…';
+        return $matches;
+    }
+
+    public static function excerpt(string $body, array $terms, array $topic = []): string
+    {
+        $length = mb_strlen($body);
+        if ($length <= 1550) return $body;
+        $best = 0;
+        $start = 0;
+        // Score overlapping windows, including the end, by distinct matches.
+        for ($offset = 0; ; $offset = min($offset + 775, $length - 1550)) {
+            $window = mb_substr($body, $offset, 1550);
+            $score = 2 * self::coverage($window, $terms) + self::coverage($window, $topic);
+            if ($score > $best) {
+                $best = $score;
+                $start = $offset;
+                if ($best === 2 * count($terms) + count($topic)) break;
+            }
+            if ($offset === $length - 1550) break;
+        }
+        return ($start ? '…' : '').mb_substr($body, $start, 1550).($start + 1550 < $length ? '…' : '');
     }
 
     public static function savePayload(string $message): ?string
