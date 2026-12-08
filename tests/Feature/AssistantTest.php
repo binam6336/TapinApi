@@ -5,8 +5,12 @@ namespace Tests\Feature;
 
 use App\Services\Assistant\KnowledgeStore;
 use App\Services\Assistant\KnowledgeText;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xls;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
 final class AssistantTest extends TestCase
@@ -116,5 +120,75 @@ final class AssistantTest extends TestCase
             ->assertOk()->assertJsonPath('body', 'جمعه');
         $this->deleteJson('/assistant/knowledge/'.$id)->assertOk();
         $this->getJson('/assistant/knowledge/'.$id)->assertNotFound();
+    }
+
+    public function test_long_message_is_learned_without_a_save_command(): void
+    {
+        $this->prepare();
+        $lines = $plan = [];
+        for ($i = 1; $i <= 50; $i++) {
+            $lines[] = "پرسش: روش جدید {$i}؟\nپاسخ: دستور تازهٔ مرحلهٔ {$i}.";
+            $plan[] = ['first'=>2*$i-1,'last'=>2*$i,'title'=>"روال تازه {$i}",'kind'=>'qa'];
+        }
+        Http::fakeSequence('model.example.test/*')->push($this->response([
+            'answer'=>'متن را دریافت کردم.', 'memory'=>['type'=>'records','entries'=>$plan],
+        ]));
+        $this->postJson('/assistant/chat', ['message'=>implode("\n", $lines)])
+            ->assertOk()->assertJsonPath('saved', 50);
+        self::assertSame($lines[49], DB::table(KnowledgeStore::TABLE)->where('title', 'روال تازه 50')->value('body'));
+        Http::assertSentCount(1);
+    }
+
+    public function test_text_and_excel_attachments_are_extracted_locally(): void
+    {
+        $this->prepare();
+        $memory = ['type'=>'records','entries'=>[['first'=>1,'last'=>1,'title'=>'قاعده آزمایشی فایل','kind'=>'note']]];
+        Http::fakeSequence('model.example.test/*')
+            ->push($this->response(['answer'=>'فایل را خواندم.', 'memory'=>$memory]))
+            ->push($this->response(['answer'=>'پاسخ سؤال بعدی.', 'memory'=>$memory]))
+            ->push($this->response(['answer'=>'جدول را خواندم.', 'memory'=>$memory]))
+            ->push($this->response(['answer'=>'جدول را خواندم.', 'memory'=>$memory]));
+        $md = $this->post('/assistant/chat', [
+            'message'=>'اطلاعات جدید کارگاه', 'history'=>'[]',
+            'attachment'=>UploadedFile::fake()->createWithContent('guide.md', '## شیوه تازهٔ ثبت سفارش'),
+        ], ['Accept'=>'application/json'])->assertOk()->assertJsonPath('saved', 1)->assertJsonPath('attachment.name', 'guide.md');
+        $this->postJson('/assistant/chat', ['message'=>'جزئیاتش چیست؟', 'attachment_token'=>$md->json('attachment.token')])
+            ->assertOk()->assertJsonMissingPath('saved');
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->getActiveSheet()->fromArray([['عنوان', 'مقدار'], ['حداکثر وزن', 15]]);
+        foreach (['xls'=>Xls::class, 'xlsx'=>Xlsx::class] as $extension => $writer) {
+            $temporary = tmpfile();
+            (new $writer($spreadsheet))->save(stream_get_meta_data($temporary)['uri']);
+            rewind($temporary);
+            $filename = 'rows.'.$extension;
+            $file = UploadedFile::fake()->createWithContent($filename, stream_get_contents($temporary));
+            fclose($temporary);
+            $this->post('/assistant/chat', ['message'=>'فقط بررسی کن', 'history'=>'[]','attachment'=>$file],
+                ['Accept'=>'application/json'])->assertOk()->assertJsonMissingPath('saved')->assertJsonPath('attachment.name', $filename);
+            Http::assertSent(static function ($request) use ($filename): bool {
+                $body = json_decode($request['messages'][count($request['messages']) - 1]['content'], true);
+                return ($body['filename'] ?? null) === $filename
+                    && str_contains(implode('', $body['source_blocks']), "حداکثر وزن\t15");
+            });
+        }
+        $spreadsheet->disconnectWorksheets();
+        self::assertSame('## شیوه تازهٔ ثبت سفارش', DB::table(KnowledgeStore::TABLE)
+            ->where('title', 'قاعده آزمایشی فایل')->value('body'));
+    }
+
+    public function test_image_input_depends_on_explicit_model_configuration(): void
+    {
+        $this->prepare();
+        $image = UploadedFile::fake()->image('fixture.png', 16, 16);
+        Http::fakeSequence('model.example.test/*')->push($this->response(['answer'=>'تصویر را بررسی کردم.']));
+        config(['assistant.vision'=>false]);
+        $this->post('/assistant/chat', ['message'=>'','attachment'=>$image], ['Accept'=>'application/json'])
+            ->assertStatus(422);
+        Http::assertNothingSent();
+        config(['assistant.vision'=>true]);
+        $this->post('/assistant/chat', ['message'=>'','attachment'=>$image], ['Accept'=>'application/json'])
+            ->assertOk()->assertJsonPath('attachment.name', 'fixture.png');
+        Http::assertSent(static fn ($request): bool =>
+            str_starts_with($request['messages'][1]['content'][1]['image_url']['url'] ?? '', 'data:image/png;base64,'));
     }
 }

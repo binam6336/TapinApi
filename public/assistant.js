@@ -7,13 +7,18 @@ const message = byId('message');
 const thread = byId('thread');
 const welcome = byId('welcome');
 const send = byId('send');
-const saveMode = byId('save');
+const fileInput = byId('file');
+const attachButton = byId('attach');
+const fileChip = byId('file-chip');
+const fileName = byId('file-name');
+const clearFile = byId('clear-file');
 const newChat = byId('new');
 const chatStatus = byId('status');
 const search = byId('search');
 const entries = byId('entries');
 const more = byId('more');
 const libraryStatus = byId('library-status');
+const libraryDialog = byId('library-dialog');
 const entryDialog = byId('entry-dialog');
 const entryForm = byId('entry-form');
 const entryStatus = byId('entry-status');
@@ -22,6 +27,7 @@ const rulesForm = byId('rules-form');
 const rulesStatus = byId('rules-status');
 const number = new Intl.NumberFormat('fa-IR');
 let history = [];
+let attachment = null;
 let before = null;
 let searchTimer;
 let listing;
@@ -44,14 +50,16 @@ async function request(url, { method = 'GET', body, signal } = {}) {
   const headers = { Accept: 'application/json' };
   const options = { method, headers, signal };
   if (method !== 'GET') headers['X-CSRF-TOKEN'] = csrf;
-  if (body !== undefined) {
+  if (body instanceof FormData) {
+    options.body = body;
+  } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(body);
   }
   const response = await fetch(url, options);
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
-    throw new Error(data?.error || (response.status === 419
+    throw new Error(data?.error || (response.status === 413 ? 'حجم فایل از حد مجاز بیشتر است.' : response.status === 419
       ? 'نشست به پایان رسید. صفحه را دوباره بارگذاری کنید.'
       : 'درخواست انجام نشد. دوباره تلاش کنید.'));
   }
@@ -86,31 +94,53 @@ function drawTurn(role, content, sources = []) {
 }
 
 function persist() {
-  try { sessionStorage.setItem(storageKey, JSON.stringify(history)); }
+  try { sessionStorage.setItem(storageKey, JSON.stringify({ history, attachment })); }
   catch { /* The current conversation stays available in memory. */ }
 }
 
 try {
   const saved = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
-  history = Array.isArray(saved) ? saved.slice(-8) : [];
+  history = (Array.isArray(saved) ? saved : saved.history ?? []).slice(-8);
+  attachment = saved.attachment ?? null;
   for (const turn of history) drawTurn(turn.role, turn.content, turn.sources);
 } catch { history = []; }
 
+function renderFile() {
+  const file = fileInput.files[0];
+  fileChip.hidden = !file && !attachment;
+  fileName.textContent = file?.name ?? (attachment ? 'پیوست گفتگو: ' + attachment.name : '');
+}
+renderFile();
+attachButton.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]?.size > 2 * 1024 * 1024) {
+    fileInput.value = '';
+    status(chatStatus, 'حداکثر حجم فایل ۲ مگابایت است.', true);
+  } else {
+    status(chatStatus);
+  }
+  renderFile();
+});
+clearFile.addEventListener('click', () => {
+  fileInput.value = '';
+  attachment = null;
+  persist();
+  renderFile();
+});
+
 newChat.addEventListener('click', () => {
   history = [];
+  attachment = null;
+  fileInput.value = '';
   persist();
+  renderFile();
   thread.replaceChildren();
   welcome.hidden = false;
   status(chatStatus);
   message.value = '';
-  saveMode.setAttribute('aria-pressed', 'false');
   message.focus();
 });
 
-saveMode.addEventListener('click', () => {
-  saveMode.setAttribute('aria-pressed', String(saveMode.getAttribute('aria-pressed') !== 'true'));
-  message.focus();
-});
 message.addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
@@ -121,33 +151,47 @@ message.addEventListener('keydown', event => {
 chatForm.addEventListener('submit', async event => {
   event.preventDefault();
   const text = message.value.trim();
-  if (!text || send.disabled) return;
-  const save = saveMode.getAttribute('aria-pressed') === 'true';
-  const userTurn = drawTurn('user', text);
+  const file = fileInput.files[0];
+  if ((!text && !file) || send.disabled) return;
+  const display = file ? [text, 'پیوست: ' + file.name].filter(Boolean).join('\n') : text;
+  const userTurn = drawTurn('user', display);
   message.value = '';
-  send.disabled = newChat.disabled = saveMode.disabled = true;
-  status(chatStatus, save ? 'در حال بررسی و دسته‌بندی متن…' : 'در حال بررسی پیام…');
+  send.disabled = newChat.disabled = attachButton.disabled = clearFile.disabled = true;
+  status(chatStatus, file ? 'در حال خواندن پیوست…' : 'در حال آماده‌کردن پاسخ…');
   try {
-    const result = await request(root.dataset.chat, {
-      method: 'POST', body: { message: text, save, history: history.map(({role, content}) => ({role, content})) }
-    });
+    const turns = history.map(({role, content}) => ({role, content}));
+    let body;
+    if (file) {
+      body = new FormData();
+      body.append('message', text);
+      body.append('history', JSON.stringify(turns));
+      body.append('attachment', file);
+    } else {
+      body = { message: text, history: turns };
+      if (attachment) body.attachment_token = attachment.token;
+    }
+    const result = await request(root.dataset.chat, { method: 'POST', body });
+    if (result.attachment) {
+      attachment = result.attachment;
+      fileInput.value = '';
+      renderFile();
+    }
     drawTurn('assistant', result.answer, result.sources);
-    history.push({role: 'user', content: text.slice(0, 3000)}, {
+    history.push({role: 'user', content: display.slice(0, 3000)}, {
       role: 'assistant', content: result.answer.slice(0, 3000), sources: result.sources
     });
     history = history.slice(-8);
     persist();
-    saveMode.setAttribute('aria-pressed', 'false');
     status(chatStatus, result.updated ? 'اصلاحیه در دانشنامه ثبت شد.'
       : result.saved ? number.format(result.saved) + ' رکورد ذخیره شد.' : '');
-    if (result.saved || result.updated) void loadEntries();
+    if (libraryDialog.open && (result.saved || result.updated)) void loadEntries();
   } catch (error) {
     userTurn.remove();
     welcome.hidden = history.length !== 0;
     if (!message.value.trim()) message.value = text;
     status(chatStatus, error.message, true);
   } finally {
-    send.disabled = newChat.disabled = saveMode.disabled = false;
+    send.disabled = newChat.disabled = attachButton.disabled = clearFile.disabled = false;
     message.focus();
   }
 });
@@ -190,6 +234,11 @@ search.addEventListener('input', () => {
   searchTimer = setTimeout(() => void loadEntries(), 220);
 });
 more.addEventListener('click', () => void loadEntries(true));
+byId('library').addEventListener('click', event => {
+  event.currentTarget.closest('details').open = false;
+  libraryDialog.showModal();
+  void loadEntries();
+});
 
 async function openEntry(id) {
   opening?.abort();
@@ -204,7 +253,7 @@ async function openEntry(id) {
     status(entryStatus);
     if (!entryDialog.open) entryDialog.showModal();
   } catch (error) {
-    if (error.name !== 'AbortError') status(libraryStatus, error.message, true);
+    if (error.name !== 'AbortError') status(libraryDialog.open ? libraryStatus : chatStatus, error.message, true);
   }
 }
 
@@ -214,7 +263,7 @@ async function changeEntry(method, body) {
   try {
     await request(root.dataset.knowledge + '/' + openedEntry, { method, body });
     entryDialog.close();
-    void loadEntries();
+    if (libraryDialog.open) void loadEntries();
   } catch (error) {
     status(entryStatus, error.message, true);
   } finally {
@@ -231,6 +280,7 @@ byId('delete').addEventListener('click', () => {
 
 byId('rules').addEventListener('click', async event => {
   const button = event.currentTarget;
+  button.closest('details').open = false;
   button.disabled = true;
   try {
     const rules = await request(root.dataset.rules);
@@ -240,7 +290,7 @@ byId('rules').addEventListener('click', async event => {
     status(rulesStatus);
     rulesDialog.showModal();
   } catch (error) {
-    status(libraryStatus, error.message, true);
+    status(chatStatus, error.message, true);
   } finally {
     button.disabled = false;
   }
@@ -261,5 +311,3 @@ rulesForm.addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
-
-void loadEntries();

@@ -11,11 +11,12 @@ final class ChatAssistant
     {
     }
 
-    public function send(string $message, array $history, bool $explicitSave): array
+    public function send(string $message, array $history, bool $explicitSave, ?array $attachment = null): array
     {
-        if ($message === '') throw new AppError(422, 'متن پیام را وارد کنید.');
+        if ($message === '' && $attachment === null) throw new AppError(422, 'متن پیام را وارد کنید.');
         $source = KnowledgeText::savePayload($message);
         if ($explicitSave || $source !== null) {
+            if ($source === '' && isset($attachment['text'])) return $this->ingest->save($attachment['text']);
             if ($source === '') {
                 $pair = array_slice($history, -2);
                 if (array_column($pair, 'role') !== ['user', 'assistant']) {
@@ -27,6 +28,11 @@ final class ChatAssistant
         }
 
         $preferences = $this->store->preferences();
+        if (preg_match('/(?:ذخیره|سیو|ثبت)\s+نکن(?:ید)?|(?:فقط|صرفاً)\s+(?:خلاصه|ترجمه|تحلیل|بررسی)/u', KnowledgeText::normalize($message))) {
+            $preferences['auto_learn'] = $preferences['auto_correct'] = false;
+        }
+        $bulk = isset($attachment['text']) || ($attachment === null && mb_strlen($message) > 1400);
+        $blocks = $bulk ? KnowledgeIngest::blocks($attachment['text'] ?? $message) : [];
         $query = $message;
         if (count(KnowledgeText::terms($query)) < 3) {
             foreach (array_reverse($history) as $turn) {
@@ -39,11 +45,25 @@ final class ChatAssistant
         $records = $this->store->retrieve(mb_substr($query, 0, 4000));
         $context = json_encode(['knowledge' => $records, 'preferences' => $preferences],
             JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $userContent = $message;
+        if ($bulk) {
+            $userContent = json_encode([
+                'request' => $attachment !== null ? $message : null,
+                'filename' => $attachment['name'] ?? null,
+                'new_material' => $attachment === null || $attachment['fresh'],
+                'source_blocks' => array_combine(range(1, count($blocks)), $blocks),
+            ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        } elseif (isset($attachment['image'])) {
+            $userContent = [
+                ['type'=>'text', 'text'=>$message !== '' ? $message : 'این تصویر را توضیح بده.'],
+                ['type'=>'image_url', 'image_url'=>['url'=>$attachment['image']]],
+            ];
+        }
         $reply = $this->model->complete([
             ['role'=>'system', 'content'=>Prompts::CHAT."\n<reference_data>\n".$context."\n</reference_data>"],
             ...$history,
-            ['role'=>'user', 'content'=>$message],
-        ]);
+            ['role'=>'user', 'content'=>$userContent],
+        ], planning: $bulk);
         $parsed = ModelClient::decode($reply);
         $answer = $parsed['answer'] ?? null;
         if (!is_string($answer) || trim($answer) === '') {
@@ -58,7 +78,13 @@ final class ChatAssistant
                 $sources[$id] = ['id' => $id, 'title' => $record['title']];
             }
         }
-        $change = $this->remember($parsed['memory'] ?? null, $message, $preferences, $records);
+        $memory = $parsed['memory'] ?? null;
+        $change = $this->remember($memory, $message, $preferences, $records);
+        if (($memory['type'] ?? null) === 'records' && $preferences['auto_learn'] && $blocks
+            && ($attachment === null || $attachment['fresh'])) {
+            $entries = KnowledgeIngest::entries($memory['entries'] ?? null, $blocks);
+            if ($entries) $change = ['saved' => $this->store->save($entries)];
+        }
         return ['answer' => $answer, 'sources' => array_values($sources)] + $change;
     }
 

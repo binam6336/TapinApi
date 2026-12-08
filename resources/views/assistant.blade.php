@@ -1,41 +1,60 @@
 @extends('layouts.dashboard', ['section' => 'assistant', 'title' => 'دستیار دانشنامه'])
 @push('head')
-<link rel="stylesheet" href="{{ asset('assistant.css') }}">
-<script type="module" src="{{ asset('assistant.js') }}"></script>
+<link rel="stylesheet" href="{{ asset('assistant.css') }}?v=2">
+<script type="module" src="{{ asset('assistant.js') }}?v=2"></script>
 @endpush
 @section('content')
-<header class="hero service-hero assistant-hero">
-  <div class="hero-copy"><h1>دستیار دانشنامه</h1><p>از دانشنامه سؤال بپرس یا پاسخ و توضیح تازه‌ای برایش بفرست.</p></div>
-  <div class="hero-mark" aria-hidden="true">@include('partials.icon', ['icon' => 'assistant'])</div>
-</header>
 <div id="assistant"
      data-chat="{{ route('assistant.chat') }}"
      data-knowledge="{{ route('assistant.knowledge') }}"
      data-rules="{{ route('assistant.rules') }}">
-  <section class="panel assistant-chat" aria-labelledby="assistant-chat-title">
-    <div class="topline">
-      <h2 id="assistant-chat-title">گفتگو</h2>
-      <button type="button" class="secondary" id="assistant-new">گفتگوی تازه</button>
+  <section class="assistant-chat" aria-labelledby="assistant-chat-title">
+    <header class="assistant-header">
+      <div class="assistant-identity">
+        <span class="assistant-mark">@include('partials.icon', ['icon' => 'assistant'])</span>
+        <h1 id="assistant-chat-title">دستیار دانشنامه</h1>
+      </div>
+      <div class="assistant-header-actions">
+        <button type="button" class="secondary" id="assistant-new">گفتگوی تازه</button>
+        <details class="assistant-menu">
+          <summary aria-label="گزینه‌های دستیار" title="گزینه‌های دستیار">⋯</summary>
+          <div class="panel">
+            <button type="button" id="assistant-library">دانشنامه</button>
+            <button type="button" id="assistant-rules">قوانین کلی</button>
+          </div>
+        </details>
+      </div>
+    </header>
+    <div class="assistant-conversation">
+      <div id="assistant-welcome" class="assistant-welcome">
+        <span class="assistant-mark">@include('partials.icon', ['icon' => 'assistant'])</span>
+        <h2>چطور می‌تونم کمکت کنم؟</h2>
+        <p>سؤال بپرس، یک فایل بفرست یا چیزی تازه به من بگو.</p>
+      </div>
+      <div class="assistant-thread" id="assistant-thread" role="log" aria-label="پیام‌ها"></div>
     </div>
-    <div class="assistant-thread" id="assistant-thread" role="log" aria-label="پیام‌ها"></div>
-    <p id="assistant-welcome" class="muted assistant-welcome">مثلاً بپرس «روال ثبت مرسوله چیست؟» یا بنویس «این متن رو به عنوان دانشنامه سیو کن: …»</p>
     <form id="assistant-form">
-      <label for="assistant-message">پیام</label>
-      <textarea id="assistant-message" maxlength="80000" rows="3" required placeholder="سؤال، پاسخ یا متن دانشنامه…"></textarea>
-      <div class="actions">
+      <div class="assistant-file" id="assistant-file-chip" hidden>
+        <span id="assistant-file-name"></span>
+        <button type="button" class="secondary" id="assistant-clear-file" aria-label="برداشتن پیوست">×</button>
+      </div>
+      <label class="assistant-sr" for="assistant-message">پیام</label>
+      <textarea id="assistant-message" maxlength="80000" rows="2" placeholder="پیامت را بنویس…"></textarea>
+      <div class="assistant-composer-actions">
+        <input type="file" id="assistant-file" hidden accept=".txt,.md,.markdown,.csv,.xls,.xlsx{{ config('assistant.vision') ? ',.jpg,.jpeg,.png,.webp' : '' }}">
+        <button type="button" class="secondary assistant-attach" id="assistant-attach">پیوست</button>
         <button type="submit" class="primary" id="assistant-send">ارسال</button>
-        <button type="button" class="secondary" id="assistant-save" aria-pressed="false">ذخیره به دانشنامه</button>
       </div>
       <p class="status" id="assistant-status" role="status"></p>
     </form>
   </section>
-  <section class="panel assistant-knowledge" aria-labelledby="assistant-knowledge-title">
-    <div class="topline"><h2 id="assistant-knowledge-title">دانشنامه</h2><button class="secondary" type="button" id="assistant-rules">قوانین کلی</button></div>
+  <dialog id="assistant-library-dialog" class="assistant-knowledge" aria-labelledby="assistant-knowledge-title">
+    <div class="topline"><h2 id="assistant-knowledge-title">دانشنامه</h2><form method="dialog"><button>بستن</button></form></div>
     <label>جست‌وجوی دانشنامه<input type="search" maxlength="250" id="assistant-search" placeholder="عنوان یا کلمهٔ کلیدی"></label>
     <div id="assistant-entries"></div>
     <button type="button" class="secondary" id="assistant-more" hidden>نمایش بیشتر</button>
     <p class="status" id="assistant-library-status" role="status"></p>
-  </section>
+  </dialog>
 
   <dialog id="assistant-entry-dialog" aria-labelledby="assistant-entry-title">
     <div class="topline"><h2 id="assistant-entry-title">رکورد دانشنامه</h2><form method="dialog"><button>بستن</button></form></div>
