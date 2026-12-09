@@ -16,6 +16,9 @@ final class Workbook
         'T'=>['مبلغ کسر شده از اعتبار پنل'], 'U'=>['تخفیف'], 'V'=>['مبلغ نهایی فاکتور'],
         'W'=>['مبلغ پیش پرداخت'], 'X'=>['وضعیت'],
     ];
+    private const PACKAGING_HEADERS = [
+        'AO'=>'هزینه واقعی بسته بندی', 'AP'=>'POD واقعی', 'AQ'=>'تخفیف به مبلغ نهایی اضافه شده',
+    ];
     private const CHARGE_HEADERS = ['D'=>['مبلغ', 'مبلغ شارژ', 'مبلغ (ریال)']];
 
     public static function upload(?array $upload): string
@@ -55,7 +58,7 @@ final class Workbook
             $type = IOFactory::identify($path, [IOFactory::READER_XLS, IOFactory::READER_XLSX]);
             $columns = array_keys($orders ? self::ORDER_HEADERS : self::CHARGE_HEADERS);
             if ($type === IOFactory::READER_XLSX) {
-                $columns = $orders ? [...$columns, 'F'] : $columns;
+                $columns = $orders ? [...$columns, 'F', ...array_keys(self::PACKAGING_HEADERS)] : $columns;
                 if ($staged && ($parts = CompactXlsx::prepareParts($path, $columns, self::MAX_ROWS + 1)) !== null) {
                     return $parts + ['type'=>$type];
                 }
@@ -92,7 +95,7 @@ final class Workbook
         $reader->setLoadSheetsOnly($source['sheet']);
 
         $columns = array_keys($headers);
-        $filter = new class($orders ? [...$columns, 'F'] : $columns) implements IReadFilter {
+        $filter = new class($orders ? [...$columns, 'F', ...array_keys(self::PACKAGING_HEADERS)] : $columns) implements IReadFilter {
             public int $first = 2;
             public int $last = 1;
 
@@ -136,9 +139,18 @@ final class Workbook
                     }
                 }
 
+                $optionalColumns = [];
+                if ($orders) {
+                    foreach (self::PACKAGING_HEADERS as $column => $label) {
+                        if (Values::label($sheet->getCell($column . '1')->getValue()) === $label) {
+                            $optionalColumns[] = $column;
+                        }
+                    }
+                }
+                $rowColumns = [...$columns, ...$optionalColumns];
                 for ($row = $first; $row <= $filter->last; $row++) {
                     $data = [];
-                    foreach ($columns as $column) {
+                    foreach ($rowColumns as $column) {
                         $address = $column . $row;
                         $value = null;
                         if ($sheet->cellExists($address)) {

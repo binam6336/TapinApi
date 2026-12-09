@@ -164,7 +164,8 @@ foreach ([
     $dated = order($free, $normal, 0, ['E'=>$date]);
     $datedResult = $rules->evaluate($dated);
     check('تاریخ شروع هزینه POD', $date, [$fee,$warningCount],
-        [$datedResult['metrics']['tapin'], count($datedResult['warnings'])]);
+        [$datedResult['metrics']['tapin'], count(array_filter($datedResult['warnings'],
+            static fn ($warning) => str_contains($warning, 'تاریخ ثبت قابل تشخیص نیست')))]);
 }
 
 $input = order($free, $normal);
@@ -183,18 +184,48 @@ foreach ([-33001, -33000, -32999] as $calculated) {
     $report = $reconciliation->calculate([2=>$input], [], []);
     $expected = $calculated === -33000 ? 0 : $calculated;
     check('صفر شدن فقط بسته‌بندی منفی ۳۳٬۰۰۰ ریال', $input, [$expected,283000 + $expected,$expected < 0],
-        [$report['details'][0]['metrics']['packaging'], $report['balance'], $report['warnings'] !== []]);
+        [$report['details'][0]['metrics']['packaging'], $report['balance'], str_contains(implode(' ', $report['warnings']), 'بسته‌بندی منفی')]);
 }
 
 $input = order('پس‌کرایه', $settled, 0, ['V'=>580000]);
 $report = $reconciliation->calculate([2=>$input], [], []);
-check('بسته‌بندی منفی پس‌کرایه صفر می‌شود', $input, [0,0,[]],
-    [$report['details'][0]['metrics']['packaging'], $report['balance'], $report['warnings']]);
+check('بسته‌بندی منفی پس‌کرایه صفر می‌شود و برآورد مشخص است', $input, [0,0,true],
+    [$report['details'][0]['metrics']['packaging'], $report['balance'], str_contains(implode(' ', $report['warnings']), 'تأیید نشده')]);
 
 $input = order($free, $settled, 0, ['V'=>580000]);
 $result = $rules->evaluate($input);
 check('بسته‌بندی منفی با هشدار', $input, [-3000,430000,true],
     [$result['metrics']['packaging'], $result['credit'], $result['warnings'] !== []]);
+
+$sample = ['H'=>'045150514911270840048147', 'R'=>120071500, 'S'=>902847, 'T'=>-1012847, 'U'=>25000000,
+    'V'=>146012847, 'W'=>95000000];
+foreach ([['AO'=>0], ['AO'=>'', 'AP'=>38500, 'AQ'=>'بله']] as $actual) {
+    $report = $reconciliation->calculate([77=>order($postpaid, $settled, 0, $actual + $sample)], [], []);
+    check('نمونه بانوی زیبا با صفر ثبت‌شده یا اجزای تأییدشدهٔ فاکتور', $actual, [0, 0, 0, 0, []],
+        [$report['totals']['registeredPackaging'], $report['totals']['packaging'], $report['balance'],
+            $report['details'][0]['metrics']['packaging'], $report['details'][0]['warnings']]);
+}
+foreach ([[], ['AO'=>'', 'AP'=>38500]] as $actual) {
+    $result = $rules->evaluate(order($postpaid, $settled, 0, $actual + $sample));
+    check('نبود مبلغ واقعی یا تأیید ساختار تخفیف', $actual, [25005500, true],
+        [$result['metrics']['packaging'], str_contains(implode(' ', $result['warnings']), 'تأیید نشده')]);
+}
+foreach ([0, 2500] as $discount) {
+    $changes = ['U'=>$discount, 'AP'=>12000, 'V'=>450000 + 100000 + 12000 + $discount + 20000];
+    if ($discount !== 0) $changes['AQ'] = 'بله';
+    foreach ([$settled, 'توزیع شد'] as $status) {
+        $report = $reconciliation->calculate([2=>order($postpaid, $status, 0, $changes)], [], []);
+        check('بسته‌بندی واقعی پس‌کرایه در تسویه و بستانکاری', [$discount,$status],
+            [20000, $status === $settled ? 20000 : 0, $status === $settled ? 0 : 20000],
+            [$report['totals']['registeredPackaging'], $report['totals']['packaging'], $report['totals']['postalReceivable']]);
+    }
+}
+foreach ([$cod, $free] as $method) {
+    $result = $rules->evaluate(order($method, $settled, 900, ['AO'=>18500, 'AP'=>38500, 'AQ'=>'بله']));
+    $baseline = $rules->evaluate(order($method, $settled, 900));
+    check('حفظ بسته‌بندی واقعی و قواعد تسویه کالا', $method, [18500, 18500, $baseline['financialSummary']],
+        [$result['registeredPackaging'], array_column($result['events'], 'amount', 'type')['packaging'], $result['financialSummary']]);
+}
 
 $input = order('نامعتبر', 'استفاده نشده', 0, ['T'=>'ناخوانا']);
 $result = $rules->evaluate($input);
@@ -276,6 +307,14 @@ foreach ([Xls::class, Xlsx::class] as $writer) {
         $report = $reconciliation->calculate($book->rows($file, true), [], []);
         check('ماندهٔ COD با پیش‌پرداخت از فایل اکسل', $writer, [429100, 47000, 476100],
             [$report['totals']['settledCod'], $report['totals']['packaging'], $report['balance']]);
+        $tab->setCellValue('AO1', 'هزینه واقعی بسته‌بندی')->setCellValue('AP1', 'POD واقعی')
+            ->setCellValue('AQ1', 'تخفیف به مبلغ نهایی اضافه شده')
+            ->setCellValue('AO2', 0)->setCellValue('AP2', 38500)->setCellValue('AQ2', 'بله');
+        (new $writer($sheet))->save($file);
+        $rows = iterator_to_array($book->rows($file, true));
+        $report = $reconciliation->calculate($rows, [], []);
+        check('خواندن ستون‌های اختیاری و حفظ صفر بسته‌بندی در اکسل', $writer, [0, 38500, 'بله', 0],
+            [(int) $rows[2]['AO'], (int) $rows[2]['AP'], $rows[2]['AQ'], $report['totals']['packaging']]);
         $tab->setCellValue('T1', 'عنوان اشتباه');
         (new $writer($sheet))->save($file);
         check('عنوان اشتباه ستون مالی همراه با تاریخ', $writer, true,

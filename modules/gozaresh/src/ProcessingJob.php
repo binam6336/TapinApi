@@ -6,6 +6,7 @@ namespace Tapin;
 final class ProcessingJob
 {
     private const MAX_BATCH = 5000;
+    private const RULES_VERSION = 2;
 
     public static function step(string $token, int $version, int $size, array $manual): array
     {
@@ -31,7 +32,7 @@ final class ProcessingJob
                 }
                 $result = (new Reconciliation())->calculate([], [], $manual);
                 $state = [
-                    'version'=>0, 'stage'=>'prepareOrders', 'next'=>2, 'processed'=>0,
+                    'version'=>0, 'rulesVersion'=>self::RULES_VERSION, 'stage'=>'prepareOrders', 'next'=>2, 'processed'=>0,
                     'workbooks'=>[], 'offset'=>0, 'choices'=>['method'=>[], 'status'=>[]],
                     'result'=>$result + ['warningsCount'=>0, 'errorsCount'=>0, 'skippedCount'=>0],
                     'chargeRows'=>0,
@@ -41,7 +42,7 @@ final class ProcessingJob
                 return self::progress($state);
             }
 
-            if (!isset($state['result']['totals']['postalReceivable'])) {
+            if (($state['rulesVersion'] ?? null) !== self::RULES_VERSION) {
                 throw new \RuntimeException('قواعد گزارش به‌روزرسانی شده‌اند. لطفاً گزارش‌ها را دوباره آپلود کنید.');
             }
 

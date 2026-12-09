@@ -22,6 +22,11 @@
                     <li><?= h($event['reason']) ?> <bdi><?= h(rial($event['direction'] * $event['amount'])) ?></bdi></li>
                   <?php endforeach; ?></ul>
                 <?php endif; ?>
+                <?php if ($order['warnings'] !== []): ?>
+                  <ul><?php foreach ($order['warnings'] as $warning): ?>
+                    <li><?= h($warning) ?></li>
+                  <?php endforeach; ?></ul>
+                <?php endif; ?>
               </td>
             </tr>
           <?php endforeach; ?>

@@ -90,6 +90,10 @@ final class OrderRules
                 $packaging = max(0, $packaging);
             }
             $metrics['packaging'] = $packaging === -33000 ? 0 : $packaging;
+
+            if (!$unused && in_array($method, ['پس کرایه', 'ارسال رایگان', 'پرداخت در محل'], true)) {
+                $metrics['packaging'] = self::packaging($order, $method, $metrics, $warnings);
+            }
         }
         foreach (['tapin'=>'کارمزد تاپین', 'goods'=>'مبلغ کالا', 'packaging'=>'هزینه بسته‌بندی'] as $key => $label) {
             if (($metrics[$key] ?? 0) < 0) {
@@ -164,6 +168,38 @@ final class OrderRules
             : 0;
         return compact('metrics', 'warnings', 'errors', 'events', 'credit', 'debit', 'registeredPackaging', 'financialSummary')
             + ['net' => $credit - $debit];
+    }
+
+    private static function packaging(array $order, string $method, array $metrics, array &$warnings): int
+    {
+        $actual = self::optionalAmount($order['AO'] ?? null, 'هزینهٔ واقعی بسته‌بندی', $warnings);
+        if ($actual !== null) return $actual;
+
+        if ($method === 'پس کرایه') {
+            $pod = self::optionalAmount($order['AP'] ?? null, 'POD واقعی', $warnings);
+            $discountIncluded = Values::label($order['AQ'] ?? '') === 'بله';
+            if ($pod !== null && ($metrics['U'] ?? -1) >= 0 && ($metrics['U'] === 0 || $discountIncluded)) {
+                $amount = $metrics['V'] - $metrics['R'] - $metrics['S'] - $pod - $metrics['U'];
+                if ($amount >= 0) return $amount;
+                $warnings[] = 'اجزای تأییدشدهٔ فاکتور پس‌کرایه مبلغ منفی برای بسته‌بندی می‌دهند.';
+            }
+        }
+
+        $warnings[] = 'مبلغ بسته‌بندی تأیید نشده است. رقم گزارش برآورد فرمول قبلی است.';
+        return $metrics['packaging'];
+    }
+
+    private static function optionalAmount(mixed $value, string $label, array &$warnings): ?int
+    {
+        if ($value === null || (is_string($value) && trim($value) === '')) return null;
+        try {
+            $amount = Values::money($value);
+            if ($amount >= 0) return $amount;
+        } catch (\InvalidArgumentException) {
+        }
+
+        $warnings[] = "مقدار {$label} باید مبلغ صحیح و نامنفی باشد.";
+        return null;
     }
 
     private static function event(string $type, int $direction, int $amount, string $reason): array
