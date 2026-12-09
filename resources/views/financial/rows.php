@@ -11,6 +11,7 @@
               <?php endforeach; ?>
               <td><bdi><?= h(rial($order['settlementAmount'] ?? null)) ?></bdi></td>
               <td><?= h($order['settlementStatus'] ?? '—') ?></td>
+              <td><?= ($order['panelPodActive'] ?? false) ? 'فعال' : '' ?></td>
               <?php foreach (['debit','credit','net'] as $key): ?>
                 <td><bdi><?= h(rial($order['errors'] === [] ? $order[$key] : null)) ?></bdi></td>
               <?php endforeach; ?>

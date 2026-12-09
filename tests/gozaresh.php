@@ -307,12 +307,31 @@ foreach ([Xls::class, Xlsx::class] as $writer) {
     }
 }
 
+$verifiedPostpaid = [
+    order($postpaid, $settled, 95000000, ['R'=>120071500, 'S'=>902847, 'T'=>-1012847, 'U'=>25000000, 'V'=>146012847]),
+    order($postpaid, $settled, 24000000, ['R'=>24071500, 'S'=>990847, 'T'=>-1067847, 'U'=>0, 'V'=>25067847]),
+];
+foreach ($verifiedPostpaid as $input) {
+    $recognized = $rules->evaluate($input);
+    check('POD فقط از مانده کم می‌شود و تسویه کالا صفر می‌ماند', $input, [0, true, 5500, -5500],
+        [$recognized['settlementAmount'], $recognized['panelPodActive'], $recognized['debit'], $recognized['net']]);
+    foreach ([$normal, 'تایید مدیر مالی', $returned, 'استفاده نشده'] as $status) {
+        $notSettled = $rules->evaluate(array_replace($input, ['X'=>$status]));
+        check('بدون کسر POD پیش از تسویه یا بعد از برگشت', $status, [false, false],
+            [$notSettled['panelPodActive'], in_array('postpaidPodFee', array_column($notSettled['events'], 'type'), true)]);
+    }
+}
+$unrecognized = $rules->evaluate(array_replace($verifiedPostpaid[0], ['V'=>121012847]));
+check('عدم کسر دوباره تخفیف در خروجی با الگوی متفاوت', [], [0, false, 0],
+    [$unrecognized['settlementAmount'], $unrecognized['panelPodActive'], $unrecognized['debit']]);
+
 $export = tempnam(sys_get_temp_dir(), 'tapin-settlement-');
 try {
     $exportReport = $reconciliation->calculate([
         2 => order($postpaid, $normal, 250000),
         3 => order($postpaid, $settled, 478000),
         4 => order($cod, $settled, 900),
+        5 => $verifiedPostpaid[0],
     ], [], []);
     ReportExcel::write($exportReport['details'], $export);
     $reader = new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
@@ -324,7 +343,10 @@ try {
         (int) $cells[1][11], $cells[1][12], (int) $cells[2][11], $cells[2][12],
     ]);
     ReportExcel::writeSummary(['totals'=>$exportReport['totals'], 'complete'=>true], $export);
+    check('ستون POD پنل و تشخیص فقط ردیف مشمول', [], ['POD پنل فعال', null, null, null, 'فعال'],
+        array_column($cells, 13));
     $summaryCells = array_column($reader->load($export)->getActiveSheet()->toArray(), 1, 0);
+    check('کسورات POD در خلاصهٔ اکسل', [], 5500, (int) $summaryCells['کسورات POD تسویهٔ پس‌کرایه']);
     check('خلاصه فقط جمع روش پس کرایه است', [], 226000, (int) $summaryCells['هزینه بسته بندی - پس کرایه']);
 } finally {
     unlink($export);

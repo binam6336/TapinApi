@@ -10,7 +10,7 @@ final class Reconciliation
         $rules = new OrderRules();
         $details = $skipped = $warnings = $errors = [];
         $count = $credit = $debit = $chargeCount = 0;
-        $totals = array_fill_keys(['recharge', 'deduction', 'unused', 'refund', 'goods', 'packaging', 'settlement', 'postpaidSettlement', 'postalReceivable', 'settledCod', 'settledPostpaid', 'settledFree', 'expense', 'positive', 'subscription'], 0);
+        $totals = array_fill_keys(['recharge', 'deduction', 'unused', 'refund', 'goods', 'packaging', 'settlement', 'postpaidPodFee', 'postpaidSettlement', 'postalReceivable', 'settledCod', 'settledPostpaid', 'settledFree', 'expense', 'positive', 'subscription'], 0);
 
         foreach (['expense', 'positive', 'subscription'] as $field) {
             $amount = Values::money($manual[$field] ?? '0');

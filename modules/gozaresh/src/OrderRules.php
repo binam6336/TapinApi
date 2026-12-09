@@ -6,6 +6,8 @@ namespace Tapin;
 final class OrderRules
 {
     public const POD = 33000;
+    private const POSTPAID_SETTLEMENT_POD = 5500;
+    private const POSTPAID_SERVICES = 71500;
     private const POD_CUTOFF = 14050215;
     public const UNUSED_FEE = 38500;
     private const METHODS = ['آنلاین', 'پس کرایه', 'ارسال رایگان', 'پرداخت در محل'];
@@ -107,6 +109,7 @@ final class OrderRules
 
         $financialSummary = [];
         $settlementAmount = $settlementStatus = null;
+        $panelPodActive = false;
         if ($errors === []) {
             if ($unused) {
                 $events[] = self::event('unused', -1, self::UNUSED_FEE, 'کسر ثابت وضعیت استفاده نشده');
@@ -124,6 +127,15 @@ final class OrderRules
                 }
                 if ($cod || $postpaid) {
                     $settlementAmount = $metrics['V'] - $metrics['tapin'] - $metrics['U'] - $metrics['S'] - $metrics['W'];
+                    // Only use the observed Tapin export profile: V includes U as a surcharge,
+                    // and the non-shipping charge contains services plus POD (with or without base POD).
+                    $observedPostpaidProfile = $postpaid
+                        && in_array($metrics['tapin'], [self::POSTPAID_SERVICES + self::POSTPAID_SETTLEMENT_POD,
+                            self::POSTPAID_SERVICES + self::POSTPAID_SETTLEMENT_POD + self::POD], true)
+                        && $metrics['V'] - $metrics['deducted'] - $metrics['U'] === $metrics['R'] - self::POSTPAID_SERVICES;
+                    if ($observedPostpaidProfile) {
+                        $settlementAmount -= $metrics['U'];
+                    }
                     $settlementStatus = $settled ? 'تسویه شده' : 'تسویه نشده';
                     if ($settlementAmount < 0) {
                         $warnings[] = 'مبلغ تسویه منفی است و با همان علامت منظور شد.';
@@ -134,6 +146,10 @@ final class OrderRules
                     if ($settled) {
                         $financialSummary[$cod ? 'settledCod' : 'settledPostpaid'] = $settlementAmount;
                         $events[] = self::event('settlement', 1, $settlementAmount, 'تسویه پس از کسر کارمزد، تخفیف، ارسال و پیش‌پرداخت');
+                        if ($observedPostpaidProfile) {
+                            $panelPodActive = true;
+                            $events[] = self::event('postpaidPodFee', -1, self::POSTPAID_SETTLEMENT_POD, 'کسر POD پنل در تسویهٔ پس‌کرایه');
+                        }
                     }
                     if (in_array($status, ['توزیع شد', 'تایید مدیر مالی'], true)) {
                         $financialSummary['postalReceivable'] = $settlementAmount + ($zeroPrepayment ? $metrics['deducted'] : 0);
@@ -166,7 +182,7 @@ final class OrderRules
             }
         }
         unset($event);
-        return compact('metrics', 'warnings', 'errors', 'events', 'credit', 'debit', 'settlementAmount', 'settlementStatus', 'financialSummary')
+        return compact('metrics', 'warnings', 'errors', 'events', 'credit', 'debit', 'settlementAmount', 'settlementStatus', 'panelPodActive', 'financialSummary')
             + ['net' => $credit - $debit];
     }
 

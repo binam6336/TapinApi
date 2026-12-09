@@ -53,7 +53,8 @@ require_once resource_path('views/financial/format.php');
       <dl class="grid summary">
         <?php foreach ([
             'مجموع مبالغ مثبت'=>$result['credit'], 'مجموع کسورات'=>$result['debit'],
-            'شارژهای کیف پول'=>$totals['recharge'], 'کسورات سفارش‌ها'=>$totals['deduction'] + $totals['unused'],
+            'شارژهای کیف پول'=>$totals['recharge'], 'کسورات سفارش‌ها'=>$totals['deduction'] + $totals['unused'] + ($totals['postpaidPodFee'] ?? 0),
+            'کسورات POD تسویهٔ پس‌کرایه'=>$totals['postpaidPodFee'] ?? 0,
             'مبالغ تسویه‌شده'=>$totals['settlement'] + $totals['goods'] + $totals['packaging'],
             'هزینه بسته بندی - پس کرایه'=>$totals['postpaidSettlement'],
             'برگشت هزینه'=>$totals['refund'], 'هزینه دستی'=>$totals['expense'],
@@ -125,7 +126,7 @@ require_once resource_path('views/financial/format.php');
         <table>
           <thead><tr>
             <?php foreach (['ردیف Excel', 'بارکد', 'تاریخ ثبت', 'روش پرداخت', 'وضعیت', 'مبلغ T', 'هزینه ارسال', 'کارمزد تاپین',
-                'مبلغ کالا', 'تخفیف', 'پیش‌پرداخت', 'مبلغ تسویه', 'وضعیت تسویه', 'کسورات', 'مبالغ مثبت', 'اثر خالص', 'رویدادها و قانون مالی'] as $label): ?>
+                'مبلغ کالا', 'تخفیف', 'پیش‌پرداخت', 'مبلغ تسویه', 'وضعیت تسویه', 'POD پنل فعال', 'کسورات', 'مبالغ مثبت', 'اثر خالص', 'رویدادها و قانون مالی'] as $label): ?>
               <th scope="col"><?= h($label) ?></th>
             <?php endforeach; ?>
           </tr></thead>

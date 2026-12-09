@@ -11,13 +11,13 @@ final class ReportExcel
     private const HEADERS = [
         'ردیف Excel', 'بارکد', 'تاریخ ثبت', 'روش پرداخت', 'وضعیت',
         'مبلغ کسرشده (ریال)', 'هزینه ارسال (ریال)', 'کارمزد تاپین (ریال)', 'مبلغ خالص کالا (ریال)',
-        'تخفیف (ریال)', 'پیش‌پرداخت (ریال)', 'مبلغ تسویه (ریال)', 'وضعیت تسویه', 'کسورات (ریال)',
+        'تخفیف (ریال)', 'پیش‌پرداخت (ریال)', 'مبلغ تسویه (ریال)', 'وضعیت تسویه', 'POD پنل فعال', 'کسورات (ریال)',
         'مبالغ مثبت (ریال)', 'اثر خالص (ریال)', 'رویدادها و مبالغ (ریال)', 'خطاها', 'هشدارها',
     ];
 
     public static function write(iterable $orders, string $output): void
     {
-        self::writeWorkbook(self::detailRows($orders), self::HEADERS, 'ریز سفارش‌ها', 'S', $output);
+        self::writeWorkbook(self::detailRows($orders), self::HEADERS, 'ریز سفارش‌ها', 'T', $output);
     }
 
     public static function writeSummary(array $summary, string $output): void
@@ -30,7 +30,8 @@ final class ReportExcel
             ['کل شارژ انجام‌شده', $totals['recharge']],
             ['شارژ واریزی نقدی', $totals['positive']],
             ['سایر هزینه‌ها', $totals['expense']],
-            ['کل هزینهٔ کسرشده بابت بارکدها', Values::add($totals['deduction'], $totals['unused'])],
+            ['کل هزینهٔ کسرشده بابت بارکدها', Values::add(Values::add($totals['deduction'], $totals['unused']), $totals['postpaidPodFee'] ?? 0)],
+            ['کسورات POD تسویهٔ پس‌کرایه', $totals['postpaidPodFee'] ?? 0],
             ['هزینه بسته بندی - پس کرایه', $totals['postpaidSettlement']],
             ['کل بستانکاری از پست', $totals['postalReceivable']],
             ['کل مبلغ تسویه‌شده COD', $totals['settledCod']],
@@ -117,6 +118,7 @@ final class ReportExcel
             }
             $values[] = $order['settlementAmount'] ?? null;
             $values[] = $order['settlementStatus'] ?? null;
+            $values[] = ($order['panelPodActive'] ?? false) ? 'فعال' : null;
             $errors = $order['errors'];
             foreach (['debit', 'credit', 'net'] as $key) {
                 $values[] = $errors === [] ? $order[$key] : null;
