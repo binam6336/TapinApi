@@ -42,6 +42,9 @@ final class OrderRules
         $unused = $status === 'استفاده نشده';
         $returned = in_array($status, ['برگشتی', 'پیش برگشتی'], true);
         $settled = $status === 'تسویه مدیر مالی';
+        $cod = $method === 'پرداخت در محل';
+        $postpaid = $method === 'پس کرایه';
+        $free = $method === 'ارسال رایگان';
         foreach (['R', 'S', 'T', 'U', 'V', 'W'] as $column) {
             try {
                 $metrics[$column] = Values::money($order[$column]);
@@ -74,21 +77,21 @@ final class OrderRules
             }
         }
         if (isset($metrics['deducted'], $metrics['S'])) {
-            $date = Values::jalaliDateKey($order['E'] ?? null);
-            if ($date === null) {
-                $warnings[] = 'تاریخ ثبت قابل تشخیص نیست. هزینه POD از کارمزد کسر نشد.';
+            $pod = 0;
+            if (!$cod && !$postpaid) {
+                $date = Values::jalaliDateKey($order['E'] ?? null);
+                if ($date === null) {
+                    $warnings[] = 'تاریخ ثبت قابل تشخیص نیست. هزینه POD از کارمزد کسر نشد.';
+                }
+                $pod = $date !== null && $date > self::POD_CUTOFF ? self::POD : 0;
             }
-            $pod = $date !== null && $date > self::POD_CUTOFF ? self::POD : 0;
             $metrics['tapin'] = $metrics['deducted'] - $metrics['S'] - $pod;
         }
         if (isset($metrics['R'], $metrics['tapin'])) {
             $metrics['goods'] = $metrics['R'] - $metrics['tapin'];
         }
-        if (isset($metrics['V'], $metrics['goods'])) {
+        if (!$cod && !$postpaid && isset($metrics['V'], $metrics['goods'])) {
             $packaging = $metrics['V'] - $metrics['deducted'] - $metrics['goods'];
-            if ($method === 'پس کرایه') {
-                $packaging = max(0, $packaging);
-            }
             $metrics['packaging'] = $packaging === -33000 ? 0 : $packaging;
         }
         foreach (['tapin'=>'کارمزد تاپین', 'goods'=>'مبلغ کالا', 'packaging'=>'هزینه بسته‌بندی'] as $key => $label) {
@@ -103,14 +106,13 @@ final class OrderRules
         }
 
         $financialSummary = [];
+        $settlementAmount = $settlementStatus = null;
         if ($errors === []) {
             if ($unused) {
                 $events[] = self::event('unused', -1, self::UNUSED_FEE, 'کسر ثابت وضعیت استفاده نشده');
             } elseif ($returned) {
                 $events[] = self::event('deduction', -1, $metrics['deducted'], 'کسر هزینهٔ برگشتی یا پیش‌برگشتی');
             } else {
-                $cod = $method === 'پرداخت در محل';
-                $free = $method === 'ارسال رایگان';
                 $zeroPrepayment = $cod && $metrics['W'] === 0;
                 if ($method === 'آنلاین' || $free || $zeroPrepayment) {
                     $events[] = self::event('deduction', -1, $metrics['deducted'], $settled && $zeroPrepayment
@@ -120,31 +122,37 @@ final class OrderRules
                 if ($settled && $zeroPrepayment) {
                     $events[] = self::event('refund', 1, $metrics['deducted'], 'برگشت کسر اولیه هنگام تسویه');
                 }
-                $goods = match (true) {
-                    $cod => $metrics['goods'] - $metrics['U'] - $metrics['W'],
-                    $free => $metrics['goods'],
-                    default => 0,
-                };
-                if ($settled && ($cod || $free)) {
-                    $financialSummary[$cod ? 'settledCod' : 'settledFree'] = $goods;
-                    $reason = 'تسویهٔ کالا پس از کسر کارمزد';
-                    if ($cod) {
-                        $reason .= ' و تخفیف';
-                        if (!$zeroPrepayment) {
-                            $reason .= ' و پیش‌پرداخت';
+                if ($cod || $postpaid) {
+                    // V already reflects the invoice discount; do not subtract U again.
+                    $settlementAmount = $metrics['V'] - $metrics['tapin'] - $metrics['S'] - $metrics['W'];
+                    $settlementStatus = $settled ? 'تسویه شده' : 'تسویه نشده';
+                    if ($settlementAmount < 0) {
+                        $warnings[] = 'مبلغ تسویه منفی است و با همان علامت منظور شد.';
+                    }
+                    if ($postpaid) {
+                        $financialSummary['postpaidSettlement'] = $settlementAmount;
+                    }
+                    if ($settled) {
+                        $financialSummary[$cod ? 'settledCod' : 'settledPostpaid'] = $settlementAmount;
+                        $events[] = self::event('settlement', 1, $settlementAmount, 'تسویه پس از کسر کارمزد، ارسال و پیش‌پرداخت');
+                    }
+                    if (in_array($status, ['توزیع شد', 'تایید مدیر مالی'], true)) {
+                        $financialSummary['postalReceivable'] = $settlementAmount + ($zeroPrepayment ? $metrics['deducted'] : 0);
+                    }
+                } elseif ($free) {
+                    $settlementAmount = $metrics['goods'] + $metrics['packaging'];
+                    $settlementStatus = $settled ? 'تسویه شده' : 'تسویه نشده';
+                    if ($settled) {
+                        $financialSummary['settledFree'] = $metrics['goods'];
+                        $events[] = self::event('goods', 1, $metrics['goods'], 'تسویهٔ کالا پس از کسر کارمزد');
+                        $events[] = self::event('packaging', 1, $metrics['packaging'], 'تسویهٔ بسته‌بندی ارسال رایگان');
+                        if ($metrics['goods'] < 0) {
+                            $warnings[] = 'مبلغ تسویهٔ کالا منفی است و با همان علامت منظور شد.';
                         }
                     }
-                    $events[] = self::event('goods', 1, $goods, $reason);
-                    if ($goods < 0) {
-                        $warnings[] = 'مبلغ تسویهٔ کالا منفی است و با همان علامت منظور شد.';
+                    if (in_array($status, ['توزیع شد', 'تایید مدیر مالی'], true)) {
+                        $financialSummary['postalReceivable'] = $settlementAmount;
                     }
-                }
-                if ($settled && $method !== 'آنلاین') {
-                    $events[] = self::event('packaging', 1, $metrics['packaging'], 'تسویهٔ بسته‌بندی در روش غیرآنلاین');
-                }
-                if ($method !== 'آنلاین' && in_array($status, ['توزیع شد', 'تایید مدیر مالی'], true)) {
-                    $financialSummary['postalReceivable'] = $goods + $metrics['packaging']
-                        + ($zeroPrepayment ? $metrics['deducted'] : 0);
                 }
             }
         }
@@ -159,10 +167,7 @@ final class OrderRules
             }
         }
         unset($event);
-        $registeredPackaging = $errors === [] && !$unused && in_array($method, ['پس کرایه', 'ارسال رایگان', 'پرداخت در محل'], true)
-            ? ($metrics['packaging'] ?? 0)
-            : 0;
-        return compact('metrics', 'warnings', 'errors', 'events', 'credit', 'debit', 'registeredPackaging', 'financialSummary')
+        return compact('metrics', 'warnings', 'errors', 'events', 'credit', 'debit', 'settlementAmount', 'settlementStatus', 'financialSummary')
             + ['net' => $credit - $debit];
     }
 

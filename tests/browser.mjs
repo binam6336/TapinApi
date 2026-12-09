@@ -94,8 +94,12 @@ try {
     }
     await page.getByRole('button', { name: 'محاسبه' }).click();
     await page.locator('.balance strong').waitFor(waits);
-    const amount = (await page.locator('.balance strong').textContent()).replace(/[^۰-۹0-9]/g, '');
-    assert.equal(amount.replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)), '2281600');
+    const amount = (await page.locator('.balance strong').textContent()).replace(/[−–]/g, '-').replace(/[^۰-۹0-9-]/g, '');
+    assert.equal(amount.replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)), '2720600');
+    assert.equal(await page.getByRole('columnheader', { name: 'مبلغ تسویه', exact: true }).count(), 1);
+    assert.equal(await page.getByRole('columnheader', { name: 'وضعیت تسویه', exact: true }).count(), 1);
+    assert.equal(await page.getByRole('columnheader', { name: 'بسته‌بندی', exact: true }).count(), 0);
+    assert.equal(await page.getByText('هزینه بسته بندی - پس کرایه', { exact: true }).count(), 1);
     await page.getByText('سفارش‌های کنارگذاشته‌شدهٔ بدون بارکد', { exact: false }).waitFor(waits);
     await page.getByLabel('جست‌وجوی بارکد').fill('00123');
     await page.waitForFunction(() => document.querySelectorAll('#order-rows tr').length === 1);

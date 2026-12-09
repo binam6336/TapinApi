@@ -6,9 +6,11 @@
                 data-date="<?= h(\Tapin\Values::jalaliDateKey($order['date'])) ?>">
               <td><?= h($order['row']) ?></td><td dir="ltr"><?= h($order['barcode']) ?></td>
               <td dir="ltr"><?= h($order['date']) ?></td><td><?= h($order['method']) ?></td><td><?= h($order['status']) ?></td>
-              <?php foreach (['T', 'S', 'tapin', 'goods', 'U', 'W', 'packaging'] as $key): ?>
+              <?php foreach (['T', 'S', 'tapin', 'goods', 'U', 'W'] as $key): ?>
                 <td><bdi><?= h(rial($order['metrics'][$key] ?? null)) ?></bdi></td>
               <?php endforeach; ?>
+              <td><bdi><?= h(rial($order['settlementAmount'] ?? null)) ?></bdi></td>
+              <td><?= h($order['settlementStatus'] ?? '—') ?></td>
               <?php foreach (['debit','credit','net'] as $key): ?>
                 <td><bdi><?= h(rial($order['errors'] === [] ? $order[$key] : null)) ?></bdi></td>
               <?php endforeach; ?>

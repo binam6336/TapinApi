@@ -55,7 +55,7 @@ final class FinancialReport
                 throw $error;
             }
         }
-        if (isset($result['totals']['registeredPackaging'], $result['totals']['postalReceivable'])) {
+        if (isset($result['totals']['postpaidSettlement'], $result['totals']['postalReceivable'])) {
             ReportRows::saveSummary($reportToken, $result['totals'], $result['balance'] !== null);
         }
         return compact('result', 'filterOptions', 'reportToken');

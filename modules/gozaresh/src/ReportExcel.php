@@ -11,19 +11,19 @@ final class ReportExcel
     private const HEADERS = [
         'ردیف Excel', 'بارکد', 'تاریخ ثبت', 'روش پرداخت', 'وضعیت',
         'مبلغ کسرشده (ریال)', 'هزینه ارسال (ریال)', 'کارمزد تاپین (ریال)', 'مبلغ خالص کالا (ریال)',
-        'تخفیف (ریال)', 'پیش‌پرداخت (ریال)', 'بسته‌بندی (ریال)', 'کسورات (ریال)',
+        'تخفیف (ریال)', 'پیش‌پرداخت (ریال)', 'مبلغ تسویه (ریال)', 'وضعیت تسویه', 'کسورات (ریال)',
         'مبالغ مثبت (ریال)', 'اثر خالص (ریال)', 'رویدادها و مبالغ (ریال)', 'خطاها', 'هشدارها',
     ];
 
     public static function write(iterable $orders, string $output): void
     {
-        self::writeWorkbook(self::detailRows($orders), self::HEADERS, 'ریز سفارش‌ها', 'R', $output);
+        self::writeWorkbook(self::detailRows($orders), self::HEADERS, 'ریز سفارش‌ها', 'S', $output);
     }
 
     public static function writeSummary(array $summary, string $output): void
     {
         $totals = $summary['totals'];
-        if (!isset($totals['postalReceivable'], $totals['settledCod'], $totals['settledFree'])) {
+        if (!isset($totals['postalReceivable'], $totals['settledCod'], $totals['settledFree'], $totals['settledPostpaid'], $totals['postpaidSettlement'])) {
             throw new \RuntimeException('برای دریافت خلاصهٔ جدید، گزارش را دوباره محاسبه کنید.');
         }
         $rows = [
@@ -31,12 +31,12 @@ final class ReportExcel
             ['شارژ واریزی نقدی', $totals['positive']],
             ['سایر هزینه‌ها', $totals['expense']],
             ['کل هزینهٔ کسرشده بابت بارکدها', Values::add($totals['deduction'], $totals['unused'])],
-            ['کل هزینهٔ بسته‌بندی ثبت‌شده', $totals['registeredPackaging']],
-            ['هزینهٔ بسته‌بندی تسویه‌شده', $totals['packaging']],
+            ['هزینه بسته بندی - پس کرایه', $totals['postpaidSettlement']],
             ['کل بستانکاری از پست', $totals['postalReceivable']],
             ['کل مبلغ تسویه‌شده COD', $totals['settledCod']],
-            ['کل مبلغ تسویه‌شده ارسال رایگان', $totals['settledFree']],
-            ['کل مبلغ تسویه‌شده', Values::add($totals['settledCod'], $totals['settledFree'])],
+            ['کل مبلغ تسویه‌شده پس کرایه', $totals['settledPostpaid']],
+            ['کل مبلغ تسویه‌شده ارسال رایگان', Values::add($totals['settledFree'], $totals['packaging'])],
+            ['کل مبلغ تسویه‌شده', Values::add($totals['settlement'], Values::add($totals['settledFree'], $totals['packaging']))],
         ];
         if (!$summary['complete']) {
             $rows[] = ['گزارش دارای خطای داده است. مبالغ بر اساس ردیف‌های قابل محاسبه‌اند.', null];
@@ -112,9 +112,11 @@ final class ReportExcel
     {
         foreach ($orders as $order) {
             $values = [$order['row'], $order['barcode'], $order['date'], $order['method'], $order['status']];
-            foreach (['T', 'S', 'tapin', 'goods', 'U', 'W', 'packaging'] as $key) {
+            foreach (['T', 'S', 'tapin', 'goods', 'U', 'W'] as $key) {
                 $values[] = $order['metrics'][$key] ?? null;
             }
+            $values[] = $order['settlementAmount'] ?? null;
+            $values[] = $order['settlementStatus'] ?? null;
             $errors = $order['errors'];
             foreach (['debit', 'credit', 'net'] as $key) {
                 $values[] = $errors === [] ? $order[$key] : null;

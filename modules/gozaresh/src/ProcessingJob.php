@@ -37,12 +37,12 @@ final class ProcessingJob
                     'chargeRows'=>0,
                 ];
             }
-            if ($state['version'] !== $version || $state['stage'] === 'done') {
-                return self::progress($state);
+            if (!isset($state['result']['totals']['postpaidSettlement'])) {
+                throw new \RuntimeException('قواعد گزارش به‌روزرسانی شده‌اند. لطفاً گزارش‌ها را دوباره آپلود کنید.');
             }
 
-            if (!isset($state['result']['totals']['postalReceivable'])) {
-                throw new \RuntimeException('قواعد گزارش به‌روزرسانی شده‌اند. لطفاً گزارش‌ها را دوباره آپلود کنید.');
+            if ($state['version'] !== $version || $state['stage'] === 'done') {
+                return self::progress($state);
             }
 
             $sourcePath = StagedUpload::claim($token, retain: true);
@@ -122,6 +122,9 @@ final class ProcessingJob
         $state = self::load($path);
         if (($state['stage'] ?? null) !== 'done') {
             throw new \RuntimeException('محاسبهٔ گزارش هنوز کامل نشده است.');
+        }
+        if (!isset($state['result']['totals']['postpaidSettlement'])) {
+            throw new \RuntimeException('قواعد گزارش به‌روزرسانی شده‌اند. لطفاً گزارش‌ها را دوباره آپلود کنید.');
         }
         @touch($path);
         StagedUpload::finish($token);

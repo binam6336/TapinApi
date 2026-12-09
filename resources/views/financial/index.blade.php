@@ -54,7 +54,8 @@ require_once resource_path('views/financial/format.php');
         <?php foreach ([
             'مجموع مبالغ مثبت'=>$result['credit'], 'مجموع کسورات'=>$result['debit'],
             'شارژهای کیف پول'=>$totals['recharge'], 'کسورات سفارش‌ها'=>$totals['deduction'] + $totals['unused'],
-            'تسویه کالا'=>$totals['goods'], 'تسویه بسته‌بندی'=>$totals['packaging'],
+            'مبالغ تسویه‌شده'=>$totals['settlement'] + $totals['goods'] + $totals['packaging'],
+            'هزینه بسته بندی - پس کرایه'=>$totals['postpaidSettlement'],
             'برگشت هزینه'=>$totals['refund'], 'هزینه دستی'=>$totals['expense'],
             'مثبت دستی'=>$totals['positive'], 'حق اشتراک'=>$totals['subscription'],
         ] as $label => $amount): ?>
@@ -80,7 +81,7 @@ require_once resource_path('views/financial/format.php');
         <?= csrf_field() ?>
         <input type="hidden" name="report" value="<?= h($reportToken) ?>">
         <button type="submit">دانلود ریز گزارش اکسل</button>
-        <?php if (isset($totals['registeredPackaging'], $totals['postalReceivable'])): ?>
+        <?php if (isset($totals['postpaidSettlement'], $totals['postalReceivable'])): ?>
           <button type="submit" name="format" value="summary">دانلود خلاصهٔ مالی اکسل</button>
         <?php endif; ?>
       </form>
@@ -124,7 +125,7 @@ require_once resource_path('views/financial/format.php');
         <table>
           <thead><tr>
             <?php foreach (['ردیف Excel', 'بارکد', 'تاریخ ثبت', 'روش پرداخت', 'وضعیت', 'مبلغ T', 'هزینه ارسال', 'کارمزد تاپین',
-                'مبلغ کالا', 'تخفیف', 'پیش‌پرداخت', 'بسته‌بندی', 'کسورات', 'مبالغ مثبت', 'اثر خالص', 'رویدادها و قانون مالی'] as $label): ?>
+                'مبلغ کالا', 'تخفیف', 'پیش‌پرداخت', 'مبلغ تسویه', 'وضعیت تسویه', 'کسورات', 'مبالغ مثبت', 'اثر خالص', 'رویدادها و قانون مالی'] as $label): ?>
               <th scope="col"><?= h($label) ?></th>
             <?php endforeach; ?>
           </tr></thead>
