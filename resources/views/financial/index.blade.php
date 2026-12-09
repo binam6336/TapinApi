@@ -51,15 +51,7 @@ require_once resource_path('views/financial/format.php');
     <section class="panel">
       <h2><?= $result['errors'] === [] ? 'خلاصه مالی' : 'خلاصهٔ ردیف‌های قابل محاسبه' ?></h2>
       <dl class="grid summary">
-        <?php foreach ([
-            'مجموع مبالغ مثبت'=>$result['credit'], 'مجموع کسورات'=>$result['debit'],
-            'شارژهای کیف پول'=>$totals['recharge'], 'کسورات سفارش‌ها'=>$totals['deduction'] + $totals['unused'] + ($totals['postpaidPodFee'] ?? 0),
-            'کسورات POD تسویهٔ پس‌کرایه'=>$totals['postpaidPodFee'] ?? 0,
-            'مبالغ تسویه‌شده'=>$totals['settlement'] + $totals['goods'] + $totals['packaging'],
-            'هزینه بسته بندی - پس کرایه'=>$totals['postpaidSettlement'],
-            'برگشت هزینه'=>$totals['refund'], 'هزینه دستی'=>$totals['expense'],
-            'مثبت دستی'=>$totals['positive'], 'حق اشتراک'=>$totals['subscription'],
-        ] as $label => $amount): ?>
+        <?php foreach (\Tapin\FinancialSummary::rows($totals) as [$label, $amount]): ?>
           <div><dt><?= h($label) ?></dt><dd><bdi><?= h(rial($amount)) ?></bdi></dd></div>
         <?php endforeach; ?>
       </dl>

@@ -99,7 +99,7 @@ try {
     assert.equal(await page.getByRole('columnheader', { name: 'مبلغ تسویه', exact: true }).count(), 1);
     assert.equal(await page.getByRole('columnheader', { name: 'وضعیت تسویه', exact: true }).count(), 1);
     assert.equal(await page.getByRole('columnheader', { name: 'بسته‌بندی', exact: true }).count(), 0);
-    assert.equal(await page.getByText('هزینه بسته بندی - پس کرایه', { exact: true }).count(), 1);
+    assert.equal(await page.getByText('کل بستانکاری از پست (مبالغ تسویه نشده)', { exact: true }).count(), 1);
     await page.getByText('سفارش‌های کنارگذاشته‌شدهٔ بدون بارکد', { exact: false }).waitFor(waits);
     await page.getByLabel('جست‌وجوی بارکد').fill('00123');
     await page.waitForFunction(() => document.querySelectorAll('#order-rows tr').length === 1);

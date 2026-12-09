@@ -124,6 +124,10 @@ check('خلاصه مالی به تفکیک و بستانکاری', [], [
     'postalReceivable'=>1584000, 'settledCod'=>476100, 'settledFree'=>433000, 'expense'=>35000, 'positive'=>20000,
 ], $summaryAmounts);
 
+$displayTotals = array_replace($summary['totals'], ['subscription'=>8000, 'postpaidPodFee'=>5500]);
+check('تفکیک شارژ، هزینه‌ها و تسویه در گزارش کلی', [], [1220000,1200000,20000,43000,605500,956100,0,476100,480000,1584000],
+    array_column(\Tapin\FinancialSummary::rows($displayTotals), 1));
+
 $rules = new OrderRules();
 foreach ([0, 900] as $prepaid) {
     $result = $rules->evaluate(order($cod, $settled, $prepaid));
@@ -345,9 +349,21 @@ try {
     ReportExcel::writeSummary(['totals'=>$exportReport['totals'], 'complete'=>true], $export);
     check('ستون POD پنل و تشخیص فقط ردیف مشمول', [], ['POD پنل فعال', null, null, null, 'فعال'],
         array_column($cells, 13));
-    $summaryCells = array_column($reader->load($export)->getActiveSheet()->toArray(), 1, 0);
-    check('کسورات POD در خلاصهٔ اکسل', [], 5500, (int) $summaryCells['کسورات POD تسویهٔ پس‌کرایه']);
-    check('خلاصه فقط جمع روش پس کرایه است', [], 226000, (int) $summaryCells['هزینه بسته بندی - پس کرایه']);
+    $summaryCells = $reader->load($export)->getActiveSheet()->toArray(null, false, false);
+    check('ترتیب و جمع ردیف‌های خلاصهٔ اکسل', [], [
+        ['شرح', 'مبلغ به ریال'],
+        ['کل شارژ انجام شده', 0],
+        ['شارژ آنلاین', 0],
+        ['شارژ نقدی (مثبت دستی)', 0],
+        ['مجموع برداشت وجه، هزینه بابت سایر سرویس‌ها، جریمه', 0],
+        ['کل هزینه‌های کسر شده بابت بارکد', 5500],
+        ['کل مبلغ تسویه شده', 475100],
+        ['کل مبلغ تسویه‌شده پس کرایه', -1000],
+        ['کل مبلغ تسویه‌شده COD', 476100],
+        ['کل مبلغ تسویه‌شده ارسال رایگان', 0],
+        ['کل بستانکاری از پست (مبالغ تسویه نشده)', 0],
+    ], $summaryCells);
+
 } finally {
     unlink($export);
 }
