@@ -56,13 +56,13 @@ $fixture = [
     [$online, $settled, 0, [0,150000,['deduction']]],
     [$postpaid, $normal, 0, [0,0,[]]],
     [$postpaid, $returned, 0, [0,150000,['deduction']]],
-    [$postpaid, $settled, 0, [480000,0,['settlement']]],
+    [$postpaid, $settled, 0, [477000,0,['settlement']]],
     [$free, $normal, 0, [0,150000,['deduction']]],
     [$free, 'تسویه  مدیر مالی', 0, [480000,150000,['deduction','goods','packaging']]],
     [$cod, $normal, 0, [0,150000,['deduction']]],
     [$cod, $normal, 900, [0,0,[]]],
-    [$cod, $settled, 0, [630000,150000,['deduction','refund','settlement']]],
-    [$cod, $settled, 900, [479100,0,['settlement']]],
+    [$cod, $settled, 0, [627000,150000,['deduction','refund','settlement']]],
+    [$cod, $settled, 900, [476100,0,['settlement']]],
     [$cod, $returned, 0, [0,150000,['deduction']]],
     [$cod, $returned, 900, [0,150000,['deduction']]],
     [$cod, 'پیش‌برگشتی', 0, [0,150000,['deduction']]],
@@ -120,23 +120,23 @@ $summaryAmounts = array_intersect_key($summary['totals'], array_flip([
     'recharge', 'deduction', 'packaging', 'postpaidSettlement', 'postalReceivable', 'settledCod', 'settledFree', 'expense', 'positive',
 ]));
 check('خلاصه مالی به تفکیک و بستانکاری', [], [
-    'recharge'=>1200000, 'deduction'=>600000, 'packaging'=>47000, 'postpaidSettlement'=>480000,
-    'postalReceivable'=>1590000, 'settledCod'=>479100, 'settledFree'=>433000, 'expense'=>35000, 'positive'=>20000,
+    'recharge'=>1200000, 'deduction'=>600000, 'packaging'=>47000, 'postpaidSettlement'=>477000,
+    'postalReceivable'=>1584000, 'settledCod'=>476100, 'settledFree'=>433000, 'expense'=>35000, 'positive'=>20000,
 ], $summaryAmounts);
 
 $rules = new OrderRules();
 foreach ([0, 900] as $prepaid) {
     $result = $rules->evaluate(order($cod, $settled, $prepaid));
     $events = $prepaid === 0 ? ['deduction'=>150000, 'refund'=>150000] : [];
-    check('تسویهٔ COD برابر مبلغ نهایی منهای قدرمطلق کسری و پیش‌پرداخت', $prepaid, [
-        ['settledCod'=>480000 - $prepaid], $events + ['settlement'=>480000 - $prepaid],
+    check('تسویهٔ COD پس از کسر تخفیف، هزینه‌ها و پیش‌پرداخت', $prepaid, [
+        ['settledCod'=>477000 - $prepaid], $events + ['settlement'=>477000 - $prepaid],
     ], [$result['financialSummary'], array_column($result['events'], 'amount', 'type')]);
 
     foreach (['توزیع شد', 'تأیید مدیر مالی'] as $status) {
         $result = $rules->evaluate(order($cod, $status, $prepaid));
         $events = $prepaid === 0 ? ['deduction'=>150000] : [];
         check('بستانکاری COD قبل از تسویه', [$status, $prepaid],
-            [['postalReceivable'=>480000 - $prepaid + ($prepaid === 0 ? 150000 : 0)], $events],
+            [['postalReceivable'=>477000 - $prepaid + ($prepaid === 0 ? 150000 : 0)], $events],
             [$result['financialSummary'], array_column($result['events'], 'amount', 'type')]);
     }
 
@@ -147,8 +147,8 @@ foreach ([0, 900] as $prepaid) {
     }
 }
 
-$result = $rules->evaluate(order($cod, $settled, 481000));
-check('حفظ علامت تسویهٔ منفی COD', 481000, [-1000, -1000, true], [
+$result = $rules->evaluate(order($cod, $settled, 478000));
+check('حفظ علامت تسویهٔ منفی COD', 478000, [-1000, -1000, true], [
     $result['financialSummary']['settledCod'],
     array_column($result['events'], 'amount', 'type')['settlement'],
     $result['warnings'] !== [],
@@ -183,10 +183,10 @@ foreach ([$cod, $postpaid] as $method) {
     foreach ([$normal, $settled, $returned, 'استفاده نشده', 'عودتی'] as $status) {
         $row = $rules->evaluate(order($method, $status, 200000, ['T'=>150000, 'U'=>9999]));
         $excluded = in_array($status, [$returned, 'استفاده نشده', 'عودتی'], true);
-        $amount = $excluded ? null : 280000;
+        $amount = $excluded ? null : 270001;
         $statusLabel = $excluded ? null : ($status === $settled ? 'تسویه شده' : 'تسویه نشده');
-        check('فرمول تسویه بدون کسر دوباره تخفیف و با وضعیت مستقل', [$method, $status],
-            [$amount, $statusLabel, $status === $settled ? 280000 : 0],
+        check('فرمول تسویه با کسر تخفیف ستون U و با وضعیت مستقل', [$method, $status],
+            [$amount, $statusLabel, $status === $settled ? 270001 : 0],
             [$row['settlementAmount'] ?? null, $row['settlementStatus'] ?? null, $row['credit']]);
     }
 }
@@ -201,7 +201,7 @@ foreach ([-33001, -33000, -32999] as $calculated) {
 
 $input = order('پس‌کرایه', $settled, 0, ['V'=>580000]);
 $report = $reconciliation->calculate([2=>$input], [], []);
-check('پس‌کرایه از فرمول بسته‌بندی قدیم استفاده نمی‌کند', $input, [430000,430000,[]],
+check('پس‌کرایه از فرمول بسته‌بندی قدیم استفاده نمی‌کند', $input, [427000,427000,[]],
     [$report['details'][0]['settlementAmount'], $report['balance'], $report['warnings']]);
 
 $input = order($free, $settled, 0, ['V'=>580000]);
@@ -224,7 +224,7 @@ $orders = [2=>order($online, $normal), 3=>order($cod, $settled), 4=>order($postp
 $charges = [2=>['D'=>'۱٬۰۰۰٬۰۰۰'], 3=>['D'=>200000], 4=>['D'=>'متن'], 5=>['D'=>null]];
 $manual = ['expense'=>'۲۰٬۰۰۰', 'positive'=>'15,000', 'subscription'=>'5,000'];
 $report = $reconciliation->calculate($orders, $charges, $manual);
-check('کنترل دستی مجموع‌ها', [$orders,$charges,$manual], [1200000,20000,15000,5000,1845000,363500,1481500],
+check('کنترل دستی مجموع‌ها', [$orders,$charges,$manual], [1200000,20000,15000,5000,1842000,363500,1478500],
     [$report['totals']['recharge'],$report['totals']['expense'],$report['totals']['positive'],$report['totals']['subscription'],
         $report['credit'],$report['debit'],$report['balance']]);
 foreach ([order('نامعتبر', $normal), order($online, 'نامعتبر'), order($online, $normal, 0, ['T'=>''])] as $input) {
@@ -287,7 +287,7 @@ foreach ([Xls::class, Xlsx::class] as $writer) {
         $tab->setCellValue('H3', null);
         (new $writer($sheet))->save($file);
         $report = $reconciliation->calculate($book->rows($file, true), [], []);
-        check('ماندهٔ COD با پیش‌پرداخت از فایل اکسل', $writer, [479100, 0, 479100],
+        check('ماندهٔ COD با پیش‌پرداخت از فایل اکسل', $writer, [476100, 0, 476100],
             [$report['totals']['settledCod'], $report['totals']['packaging'], $report['balance']]);
         $tab->setCellValue('T1', 'عنوان اشتباه');
         (new $writer($sheet))->save($file);
@@ -311,21 +311,21 @@ $export = tempnam(sys_get_temp_dir(), 'tapin-settlement-');
 try {
     $exportReport = $reconciliation->calculate([
         2 => order($postpaid, $normal, 250000),
-        3 => order($postpaid, $settled, 481000),
+        3 => order($postpaid, $settled, 478000),
         4 => order($cod, $settled, 900),
     ], [], []);
     ReportExcel::write($exportReport['details'], $export);
     $reader = new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
     $cells = $reader->load($export)->getActiveSheet()->toArray();
     check('ستون و علامت مبلغ تسویه در خروجی اکسل', [], [
-        'مبلغ تسویه (ریال)', 'وضعیت تسویه', false, 230000, 'تسویه نشده', -1000, 'تسویه شده',
+        'مبلغ تسویه (ریال)', 'وضعیت تسویه', false, 227000, 'تسویه نشده', -1000, 'تسویه شده',
     ], [
         $cells[0][11], $cells[0][12], in_array('بسته‌بندی (ریال)', $cells[0], true),
         (int) $cells[1][11], $cells[1][12], (int) $cells[2][11], $cells[2][12],
     ]);
     ReportExcel::writeSummary(['totals'=>$exportReport['totals'], 'complete'=>true], $export);
     $summaryCells = array_column($reader->load($export)->getActiveSheet()->toArray(), 1, 0);
-    check('خلاصه فقط جمع روش پس کرایه است', [], 229000, (int) $summaryCells['هزینه بسته بندی - پس کرایه']);
+    check('خلاصه فقط جمع روش پس کرایه است', [], 226000, (int) $summaryCells['هزینه بسته بندی - پس کرایه']);
 } finally {
     unlink($export);
 }

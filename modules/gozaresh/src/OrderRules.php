@@ -123,8 +123,7 @@ final class OrderRules
                     $events[] = self::event('refund', 1, $metrics['deducted'], 'برگشت کسر اولیه هنگام تسویه');
                 }
                 if ($cod || $postpaid) {
-                    // V already reflects the invoice discount; do not subtract U again.
-                    $settlementAmount = $metrics['V'] - $metrics['tapin'] - $metrics['S'] - $metrics['W'];
+                    $settlementAmount = $metrics['V'] - $metrics['tapin'] - $metrics['U'] - $metrics['S'] - $metrics['W'];
                     $settlementStatus = $settled ? 'تسویه شده' : 'تسویه نشده';
                     if ($settlementAmount < 0) {
                         $warnings[] = 'مبلغ تسویه منفی است و با همان علامت منظور شد.';
@@ -134,7 +133,7 @@ final class OrderRules
                     }
                     if ($settled) {
                         $financialSummary[$cod ? 'settledCod' : 'settledPostpaid'] = $settlementAmount;
-                        $events[] = self::event('settlement', 1, $settlementAmount, 'تسویه پس از کسر کارمزد، ارسال و پیش‌پرداخت');
+                        $events[] = self::event('settlement', 1, $settlementAmount, 'تسویه پس از کسر کارمزد، تخفیف، ارسال و پیش‌پرداخت');
                     }
                     if (in_array($status, ['توزیع شد', 'تایید مدیر مالی'], true)) {
                         $financialSummary['postalReceivable'] = $settlementAmount + ($zeroPrepayment ? $metrics['deducted'] : 0);

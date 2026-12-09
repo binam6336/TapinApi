@@ -95,7 +95,7 @@ try {
     await page.getByRole('button', { name: 'محاسبه' }).click();
     await page.locator('.balance strong').waitFor(waits);
     const amount = (await page.locator('.balance strong').textContent()).replace(/[−–]/g, '-').replace(/[^۰-۹0-9-]/g, '');
-    assert.equal(amount.replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)), '2720600');
+    assert.equal(amount.replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)), '2711600');
     assert.equal(await page.getByRole('columnheader', { name: 'مبلغ تسویه', exact: true }).count(), 1);
     assert.equal(await page.getByRole('columnheader', { name: 'وضعیت تسویه', exact: true }).count(), 1);
     assert.equal(await page.getByRole('columnheader', { name: 'بسته‌بندی', exact: true }).count(), 0);
