@@ -831,6 +831,36 @@ function wooView(view) {
   const orders = node('div', '', 'orders');
   const ordersResponse = responseViewer('پاسخ ووکامرس (JSON)');
   ordersResponse.panel.hidden = true;
+  let receivedOrders = [];
+  const exportOrders = button('دانلود اکسل سفارش‌ها', async () => {
+    if (!receivedOrders.length) return;
+    exportOrders.disabled = true;
+    try {
+      const response = await fetch(new URL('./woocommerce/export', import.meta.url), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json', Accept: 'application/json',
+          'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+        },
+        body: JSON.stringify({ orders: receivedOrders })
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.error || error?.message || 'آماده‌سازی فایل اکسل انجام نشد.');
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = node('a');
+      link.href = url;
+      link.download = 'woocommerce-orders.xlsx';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      report(orderStatus, error.message, 'error');
+    } finally {
+      exportOrders.disabled = false;
+    }
+  }, 'secondary');
+  exportOrders.hidden = true;
   orderHead.append(node('h2', 'آخرین سفارش‌ها'), count);
   orderPanel.append(orderHead, orderStatus, orders, ordersResponse.panel);
   const dialog = node('dialog');
@@ -880,6 +910,8 @@ function wooView(view) {
   scopePanel.lastChild.append(details);
   function reset() {
     successfulInput = undefined;
+    receivedOrders = [];
+    exportOrders.hidden = true;
     details.hidden = true;
     scope.textContent = 'بررسی نشده';
     ordersTiming.clear();
@@ -912,6 +944,8 @@ function wooView(view) {
         count.textContent = number.format(result.orders.length) + ' سفارش';
         report(orderStatus, result.orders.length ? 'برای دیدن جزئیات، سفارش را باز کنید.' : 'سفارشی پیدا نشد.');
         orders.replaceChildren(...result.orders.map(orderRow));
+        receivedOrders = result.orders;
+        exportOrders.hidden = !receivedOrders.length;
         ordersResponse.update(JSON.stringify(result, null, 2));
         ordersResponse.panel.hidden = false;
         successfulInput = input;
@@ -929,7 +963,9 @@ function wooView(view) {
   void connection.ready.then(() => {
     run.disabled = orderCreation.open.disabled = false;
   });
-  orderHead.append(orderCreation.open);
+  const orderActions = node('div', '', 'actions');
+  orderActions.append(orderCreation.open, exportOrders);
+  orderHead.append(orderActions);
   const limitField = field('تعداد سفارش', limit);
   limitField.className = 'connection-test-limit';
   connection.actions.prepend(limitField, run);

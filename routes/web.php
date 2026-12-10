@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardUsersController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\TapinController;
 use App\Http\Controllers\WalletController;
+use App\Http\Controllers\WooOrdersExportController;
 use App\Http\Middleware\DashboardAccess;
 use App\Http\Middleware\ResponseHeaders;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,7 @@ Route::middleware(ResponseHeaders::class)->group(function (): void {
     Route::middleware(DashboardAccess::class)->group(function (): void {
         Route::view('/postal', 'tester', ['section' => 'postal'])->middleware(DashboardAccess::class.':postal')->name('postal');
         Route::view('/woocommerce', 'tester', ['section' => 'woocommerce'])->middleware(DashboardAccess::class.':view.woo')->name('woocommerce');
+        Route::post('/woocommerce/export', WooOrdersExportController::class)->middleware(DashboardAccess::class.':view.woo')->name('woocommerce.export');
         Route::match(['GET', 'POST'], '/api/{service}/{action}', TapinController::class)
             ->whereIn('service', ['post', 'tipax', 'rail', 'woo'])
             ->whereIn('action', [

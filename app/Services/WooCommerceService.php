@@ -236,12 +236,28 @@ final class WooCommerceService
         $orders = array_map(static function ($order): array {
             if (!isset($order->id)) throw new AppError(502, 'پاسخ فروشگاه شامل فهرست سفارش‌ها نیست.');
             $billing = $order->billing ?? null;
+            $shipping = $order->shipping ?? null;
+            $address = static function ($data): string {
+                return implode('، ', array_filter([
+                    $data->company ?? '', $data->address_1 ?? '', $data->address_2 ?? '', $data->city ?? '',
+                    $data->state ?? '', $data->postcode ?? '', $data->country ?? '',
+                ], static fn ($value) => $value !== ''));
+            };
             return [
                 'number' => $order->number ?? $order->id, 'status' => $order->status ?? null,
                 'total' => $order->total ?? null, 'currency' => $order->currency ?? null,
                 'date' => $order->date_created ?? null, 'payment' => $order->payment_method_title ?? null,
                 'name' => trim(($billing->first_name ?? '') . ' ' . ($billing->last_name ?? '')),
                 'email' => $billing->email ?? null, 'phone' => $billing->phone ?? null,
+                'billing_address' => $address($billing),
+                'shipping_name' => trim(($shipping->first_name ?? '') . ' ' . ($shipping->last_name ?? '')),
+                'shipping_address' => $address($shipping),
+                'shipping_method' => implode('، ', array_column((array) ($order->shipping_lines ?? []), 'method_title')),
+                'discount_total' => $order->discount_total ?? null, 'shipping_total' => $order->shipping_total ?? null,
+                'total_tax' => $order->total_tax ?? null, 'customer_note' => $order->customer_note ?? null,
+                'items' => array_map(static fn ($item) => array_intersect_key((array) $item,
+                    array_flip(['name','sku','product_id','variation_id','quantity','subtotal','total','total_tax'])),
+                    array_values((array) ($order->line_items ?? []))),
             ];
         }, $orders);
         $scope = 'unknown';

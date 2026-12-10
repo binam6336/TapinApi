@@ -49,6 +49,35 @@ final class MigrationTest extends TestCase
         $this->postJson('/financial/report', ['report' => str_repeat('f', 48), 'page' => 1])->assertStatus(400);
     }
 
+    public function test_woocommerce_orders_export_contains_filterable_orders_and_items(): void
+    {
+        $input = ['orders'=>[[
+            'number'=>'0012', 'name'=>'=1+1', 'phone'=>'09120000000', 'total'=>'125.50',
+            'items'=>[['name'=>'نمونه', 'sku'=>'0007', 'quantity'=>2, 'total'=>'125.50']],
+        ]]];
+        $this->postJson('/woocommerce/export', $input)->assertUnauthorized();
+        config(['tapin.dashboard_password'=>'', 'tapin.creator_password'=>'']);
+        $response = $this->postJson('/woocommerce/export', $input)->assertOk()->assertDownload('woocommerce-orders.xlsx');
+        $path = tempnam(sys_get_temp_dir(), 'tapin-woo-xlsx-');
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $book = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx())->load($path);
+            $orders = $book->getSheet(0);
+            $items = $book->getSheet(1);
+            self::assertCount(1, $orders->getTableCollection());
+            self::assertCount(1, $items->getTableCollection());
+            self::assertSame('0012', $orders->getCell('A2')->getValue());
+            self::assertSame('s', $orders->getCell('E2')->getDataType());
+            self::assertSame('09120000000', $orders->getCell('G2')->getValue());
+            self::assertEquals(125.50, $orders->getCell('N2')->getValue());
+            self::assertSame('0012', $items->getCell('A2')->getValue());
+            self::assertSame('0007', $items->getCell('C2')->getValue());
+            self::assertEquals(2, $items->getCell('F2')->getValue());
+        } finally {
+            unlink($path);
+        }
+    }
+
     private function fixture(): UpstreamClient
     {
         $fixture = new class extends UpstreamClient {
