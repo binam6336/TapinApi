@@ -51,8 +51,8 @@ require_once resource_path('views/financial/format.php');
     <section class="panel">
       <h2><?= $result['errors'] === [] ? 'خلاصه مالی' : 'خلاصهٔ ردیف‌های قابل محاسبه' ?></h2>
       <dl class="grid summary">
-        <?php foreach (\Tapin\FinancialSummary::rows($totals) as [$label, $amount]): ?>
-          <div><dt><?= h($label) ?></dt><dd><bdi><?= h(rial($amount)) ?></bdi></dd></div>
+        <?php foreach (\Tapin\FinancialSummary::rows($totals) as [$label, $amount, $unit]): ?>
+          <div><dt><?= h($label) ?></dt><dd><bdi><?= h($unit === 'تعداد' ? number_format($amount) : rial($amount)) ?></bdi></dd></div>
         <?php endforeach; ?>
       </dl>
       <p class="hint"><?= h($result['count']) ?> سفارش، <?= $result['count'] - $skippedCount ?> بارکددار، <?= $skippedCount ?> بدون بارکد، <?= h($result['chargeCount']) ?> ردیف شارژ</p>
@@ -73,8 +73,8 @@ require_once resource_path('views/financial/format.php');
       <form method="post" action="<?= e(route('financial.export')) ?>" class="report-download">
         <?= csrf_field() ?>
         <input type="hidden" name="report" value="<?= h($reportToken) ?>">
-        <button type="submit">دانلود ریز گزارش اکسل</button>
-        <?php if (isset($totals['postpaidSettlement'], $totals['postalReceivable'])): ?>
+        <button type="submit">دانلود گزارش کلی اکسل</button>
+        <?php if (\Tapin\FinancialSummary::hasSettlementBreakdown($totals)): ?>
           <button type="submit" name="format" value="summary">دانلود خلاصهٔ مالی اکسل</button>
         <?php endif; ?>
       </form>

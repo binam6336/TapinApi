@@ -10,7 +10,11 @@ final class Reconciliation
         $rules = new OrderRules();
         $details = $skipped = $warnings = $errors = [];
         $count = $credit = $debit = $chargeCount = 0;
-        $totals = array_fill_keys(['recharge', 'deduction', 'unused', 'refund', 'goods', 'packaging', 'settlement', 'postpaidPodFee', 'postpaidSettlement', 'postalReceivable', 'settledCod', 'settledPostpaid', 'settledFree', 'expense', 'positive', 'subscription'], 0);
+        $totals = array_fill_keys([
+            'recharge', 'deduction', 'unused', 'refund', 'goods', 'packaging', 'settlement',
+            'postpaidPodFee', 'postpaidSettlement', 'postalReceivable', 'settledCod', 'settledPostpaid',
+            'settledFree', 'settlementDue', 'unsettledCount', 'settledCount', 'expense', 'positive', 'subscription',
+        ], 0);
 
         foreach (['expense', 'positive', 'subscription'] as $field) {
             $amount = Values::money($manual[$field] ?? '0');
@@ -52,6 +56,14 @@ final class Reconciliation
             }
             foreach ($result['financialSummary'] ?? [] as $key => $amount) {
                 $totals[$key] = Values::add($totals[$key], $amount);
+            }
+            // Only rows with an existing settlement classification participate.
+            // Zero and negative amounts still count, and never affect wallet events here.
+            $status = $result['settlementStatus'] ?? null;
+            if ($status !== null) {
+                $totals['settlementDue'] = Values::add($totals['settlementDue'], $result['settlementAmount']);
+                $countKey = $status === 'تسویه شده' ? 'settledCount' : 'unsettledCount';
+                $totals[$countKey]++;
             }
             $credit = Values::add($credit, $result['credit']);
             $debit = Values::add($debit, $result['debit']);

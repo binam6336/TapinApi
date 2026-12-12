@@ -6,6 +6,7 @@ namespace App\Services;
 use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
+use Tapin\FinancialSummary;
 use Tapin\ProcessingJob;
 use Tapin\Reconciliation;
 use Tapin\ReportExcel;
@@ -55,7 +56,7 @@ final class FinancialReport
                 throw $error;
             }
         }
-        if (isset($result['totals']['postpaidSettlement'], $result['totals']['postalReceivable'])) {
+        if (FinancialSummary::hasSettlementBreakdown($result['totals'])) {
             ReportRows::saveSummary($reportToken, $result['totals'], $result['balance'] !== null);
         }
         return compact('result', 'filterOptions', 'reportToken');
@@ -80,7 +81,7 @@ final class FinancialReport
             ReportExcel::write(ReportRows::filtered($token, $barcode, $filters), $path);
             return 'tapin-filtered-orders.xlsx';
         }
-        ReportExcel::write(ReportRows::all($token), $path);
+        ReportExcel::writeGeneral(ReportRows::all($token), ReportRows::summary($token), $path);
         return 'tapin-order-details.xlsx';
     }
 }

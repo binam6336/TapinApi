@@ -5,7 +5,14 @@ namespace Tapin;
 
 final class FinancialSummary
 {
-    /** @return list<array{string, int}> */
+    public static function hasSettlementBreakdown(array $totals): bool
+    {
+        return isset($totals['settlementDue'], $totals['postpaidSettlement'], $totals['unsettledCount'],
+            $totals['settledCount'], $totals['postalReceivable'], $totals['settledCod'], $totals['settledFree'],
+            $totals['settledPostpaid']);
+    }
+
+    /** @return list<array{string, int, 'ریال'|'تعداد'}> */
     public static function rows(array $totals): array
     {
         $online = $totals['recharge'];
@@ -20,17 +27,23 @@ final class FinancialSummary
         $free = Values::add($totals['settledFree'], $totals['packaging']);
         $settled = Values::add(Values::add($postpaid, $cod), $free);
 
-        return [
-            ['کل شارژ انجام شده', Values::add($online, $cash)],
-            ['شارژ آنلاین', $online],
-            ['شارژ نقدی (مثبت دستی)', $cash],
-            ['مجموع برداشت وجه، هزینه بابت سایر سرویس‌ها، جریمه', $otherExpenses],
-            ['کل هزینه‌های کسر شده بابت بارکد', $barcodeCosts],
-            ['کل مبلغ تسویه شده', $settled],
-            ['کل مبلغ تسویه‌شده پس کرایه', $postpaid],
-            ['کل مبلغ تسویه‌شده COD', $cod],
-            ['کل مبلغ تسویه‌شده ارسال رایگان', $free],
-            ['کل بستانکاری از پست (مبالغ تسویه نشده)', $totals['postalReceivable']],
+        $rows = [
+            ['کل شارژ انجام شده', Values::add($online, $cash), 'ریال'],
+            ['شارژ آنلاین', $online, 'ریال'],
+            ['شارژ نقدی (مثبت دستی)', $cash, 'ریال'],
+            ['مجموع برداشت وجه، هزینه بابت سایر سرویس‌ها، جریمه', $otherExpenses, 'ریال'],
+            ['کل هزینه‌های کسر شده بابت بارکد', $barcodeCosts, 'ریال'],
+            ['مجموع هزینه بسته‌بندی پس‌کرایه', $totals['postpaidSettlement'], 'ریال'],
+            ['هزینه بسته‌بندی تسویه‌شده', $postpaid, 'ریال'],
+            ['مجموع تسویه‌ها', $totals['settlementDue'], 'ریال'],
+            ['مجموع تسویه انجام‌شده', $settled, 'ریال'],
+            ['تعداد تسویه‌های انجام‌نشده', $totals['unsettledCount'], 'تعداد'],
+            ['تعداد تسویه‌های انجام‌شده', $totals['settledCount'], 'تعداد'],
+            ['کل مبلغ تسویه‌شده COD', $cod, 'ریال'],
+            ['کل مبلغ تسویه‌شده ارسال رایگان', $free, 'ریال'],
+            ['کل بستانکاری از پست (مبالغ تسویه نشده)', $totals['postalReceivable'], 'ریال'],
         ];
+
+        return $rows;
     }
 }

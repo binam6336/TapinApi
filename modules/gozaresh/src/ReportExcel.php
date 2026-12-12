@@ -17,35 +17,54 @@ final class ReportExcel
 
     public static function write(iterable $orders, string $output): void
     {
-        self::writeWorkbook(self::detailRows($orders), self::HEADERS, 'ریز سفارش‌ها', 'T', $output);
+        self::writeWorkbook([self::detailsSheet($orders)], $output);
+    }
+
+    public static function writeGeneral(iterable $orders, array $summary, string $output): void
+    {
+        self::writeWorkbook([self::detailsSheet($orders), self::summarySheet($summary)], $output);
     }
 
     public static function writeSummary(array $summary, string $output): void
     {
+        self::writeWorkbook([self::summarySheet($summary)], $output);
+    }
+
+    private static function detailsSheet(iterable $orders): array
+    {
+        return [self::detailRows($orders), self::HEADERS, 'ریز سفارش‌ها', 'T'];
+    }
+
+    private static function summarySheet(array $summary): array
+    {
         $totals = $summary['totals'];
-        if (!isset($totals['postalReceivable'], $totals['settledCod'], $totals['settledFree'], $totals['settledPostpaid'], $totals['postpaidSettlement'])) {
+        if (!FinancialSummary::hasSettlementBreakdown($totals)) {
             throw new \RuntimeException('برای دریافت خلاصهٔ جدید، گزارش را دوباره محاسبه کنید.');
         }
         $rows = FinancialSummary::rows($totals);
         if (!$summary['complete']) {
-            $rows[] = ['گزارش دارای خطای داده است. مبالغ بر اساس ردیف‌های قابل محاسبه‌اند.', null];
+            $rows[] = ['گزارش دارای خطای داده است. مبالغ بر اساس ردیف‌های قابل محاسبه‌اند.', null, null];
         }
-        self::writeWorkbook($rows, ['شرح', 'مبلغ به ریال'], 'خلاصه مالی', 'B', $output);
+        return [$rows, ['شرح', 'مقدار', 'واحد'], 'خلاصه مالی', 'C'];
     }
 
-    private static function writeWorkbook(
-        iterable $rows, array $headers, string $title, string $lastColumn, string $output,
-    ): void {
-        $sheetFile = tempnam(sys_get_temp_dir(), 'tapin-export-');
-        if ($sheetFile === false) {
-            throw new \RuntimeException('فضای موقت خروجی اکسل در دسترس نیست.');
-        }
-
+    private static function writeWorkbook(array $sheets, string $output): void
+    {
+        $files = [];
         try {
-            self::writeSheet($rows, $headers, $lastColumn, $sheetFile);
-            self::archive($sheetFile, $output, $title);
+            foreach ($sheets as [$rows, $headers, $title, $lastColumn]) {
+                $sheet = tempnam(sys_get_temp_dir(), 'tapin-export-');
+                if ($sheet === false) {
+                    throw new \RuntimeException('فضای موقت خروجی اکسل در دسترس نیست.');
+                }
+                $files[$title] = $sheet;
+                self::writeSheet($rows, $headers, $lastColumn, $sheet);
+            }
+            self::archive($files, $output);
         } finally {
-            @unlink($sheetFile);
+            foreach ($files as $sheet) {
+                @unlink($sheet);
+            }
         }
     }
 
@@ -70,9 +89,9 @@ final class ReportExcel
         $xml->endElement();
         $xml->endElement();
 
-        if ($lastColumn === 'B') {
+        if ($lastColumn === 'C') {
             $xml->startElement('cols');
-            foreach ([1 => 68, 2 => 22] as $column => $width) {
+            foreach ([1 => 68, 2 => 22, 3 => 12] as $column => $width) {
                 $xml->startElement('col');
                 $xml->writeAttribute('min', (string) $column);
                 $xml->writeAttribute('max', (string) $column);
@@ -148,11 +167,27 @@ final class ReportExcel
         }
     }
 
-    private static function archive(string $sheet, string $output, string $title): void
+    /** @param array<string, string> $sheets worksheet title => XML file */
+    private static function archive(array $sheets, string $output): void
     {
         $zip = new \ZipArchive();
         if ($zip->open($output, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
             throw new \RuntimeException('ساخت فایل اکسل ممکن نیست.');
+        }
+
+        $added = true;
+        $overrides = $sheetNodes = $sheetRelationships = '';
+        $index = 0;
+        foreach ($sheets as $title => $file) {
+            $index++;
+            $target = "worksheets/sheet{$index}.xml";
+            $name = htmlspecialchars($title, ENT_QUOTES | ENT_XML1, 'UTF-8');
+            $overrides .= '<Override PartName="/xl/' . $target
+                . '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+            $sheetNodes .= '<sheet name="' . $name . '" sheetId="' . $index . '" r:id="rId' . $index . '"/>';
+            $sheetRelationships .= '<Relationship Id="rId' . $index . '" Type="' . self::REL
+                . '/worksheet" Target="' . $target . '"/>';
+            $added = $zip->addFile($file, 'xl/' . $target) && $added;
         }
 
         $entries = [
@@ -161,21 +196,18 @@ final class ReportExcel
                 . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
                 . '<Default Extension="xml" ContentType="application/xml"/>'
                 . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-                . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-                . '</Types>',
+                . $overrides . '</Types>',
             '_rels/.rels' => '<Relationships xmlns="' . self::PACKAGE . '"><Relationship Id="rId1" Type="'
                 . self::REL . '/officeDocument" Target="xl/workbook.xml"/></Relationships>',
             'xl/workbook.xml' => '<workbook xmlns="' . self::SHEET . '" xmlns:r="' . self::REL . '">'
-                . '<bookViews><workbookView/></bookViews><sheets><sheet name="' . $title . '" sheetId="1" r:id="rId1"/></sheets></workbook>',
-            'xl/_rels/workbook.xml.rels' => '<Relationships xmlns="' . self::PACKAGE . '"><Relationship Id="rId1" Type="'
-                . self::REL . '/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+                . '<bookViews><workbookView/></bookViews><sheets>' . $sheetNodes . '</sheets></workbook>',
+            'xl/_rels/workbook.xml.rels' => '<Relationships xmlns="' . self::PACKAGE . '">'
+                . $sheetRelationships . '</Relationships>',
         ];
 
-        $added = true;
         foreach ($entries as $name => $contents) {
             $added = $zip->addFromString($name, '<?xml version="1.0" encoding="UTF-8"?>' . $contents) && $added;
         }
-        $added = $zip->addFile($sheet, 'xl/worksheets/sheet1.xml') && $added;
         if (!$zip->close() || !$added) {
             throw new \RuntimeException('ذخیرهٔ فایل اکسل کامل نشد.');
         }

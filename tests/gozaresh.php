@@ -125,7 +125,7 @@ check('خلاصه مالی به تفکیک و بستانکاری', [], [
 ], $summaryAmounts);
 
 $displayTotals = array_replace($summary['totals'], ['subscription'=>8000, 'postpaidPodFee'=>5500]);
-check('تفکیک شارژ، هزینه‌ها و تسویه در گزارش کلی', [], [1220000,1200000,20000,43000,605500,956100,0,476100,480000,1584000],
+check('تفکیک شارژ، هزینه‌ها و تسویه در گزارش کلی', [], [1220000,1200000,20000,43000,605500,477000,0,2390100,956100,3,2,476100,480000,1584000],
     array_column(\Tapin\FinancialSummary::rows($displayTotals), 1));
 
 $rules = new OrderRules();
@@ -346,23 +346,48 @@ try {
         $cells[0][11], $cells[0][12], in_array('بسته‌بندی (ریال)', $cells[0], true),
         (int) $cells[1][11], $cells[1][12], (int) $cells[2][11], $cells[2][12],
     ]);
-    ReportExcel::writeSummary(['totals'=>$exportReport['totals'], 'complete'=>true], $export);
+    $summaryInput = ['totals'=>$exportReport['totals'], 'complete'=>true];
+    ReportExcel::writeSummary($summaryInput, $export);
     check('ستون POD پنل و تشخیص فقط ردیف مشمول', [], ['POD پنل فعال', null, null, null, 'فعال'],
         array_column($cells, 13));
     $summaryCells = $reader->load($export)->getActiveSheet()->toArray(null, false, false);
-    check('ترتیب و جمع ردیف‌های خلاصهٔ اکسل', [], [
-        ['شرح', 'مبلغ به ریال'],
-        ['کل شارژ انجام شده', 0],
-        ['شارژ آنلاین', 0],
-        ['شارژ نقدی (مثبت دستی)', 0],
-        ['مجموع برداشت وجه، هزینه بابت سایر سرویس‌ها، جریمه', 0],
-        ['کل هزینه‌های کسر شده بابت بارکد', 5500],
-        ['کل مبلغ تسویه شده', 475100],
-        ['کل مبلغ تسویه‌شده پس کرایه', -1000],
-        ['کل مبلغ تسویه‌شده COD', 476100],
-        ['کل مبلغ تسویه‌شده ارسال رایگان', 0],
-        ['کل بستانکاری از پست (مبالغ تسویه نشده)', 0],
+    check('ترتیب، مبلغ و تعداد در خلاصهٔ اکسل', [], [
+        ['شرح', 'مقدار', 'واحد'],
+        ['کل شارژ انجام شده', 0, 'ریال'],
+        ['شارژ آنلاین', 0, 'ریال'],
+        ['شارژ نقدی (مثبت دستی)', 0, 'ریال'],
+        ['مجموع برداشت وجه، هزینه بابت سایر سرویس‌ها، جریمه', 0, 'ریال'],
+        ['کل هزینه‌های کسر شده بابت بارکد', 5500, 'ریال'],
+        ['مجموع هزینه بسته‌بندی پس‌کرایه', 226000, 'ریال'],
+        ['هزینه بسته‌بندی تسویه‌شده', -1000, 'ریال'],
+        ['مجموع تسویه‌ها', 702100, 'ریال'],
+        ['مجموع تسویه انجام‌شده', 475100, 'ریال'],
+        ['تعداد تسویه‌های انجام‌نشده', 1, 'تعداد'],
+        ['تعداد تسویه‌های انجام‌شده', 3, 'تعداد'],
+        ['کل مبلغ تسویه‌شده COD', 476100, 'ریال'],
+        ['کل مبلغ تسویه‌شده ارسال رایگان', 0, 'ریال'],
+        ['کل بستانکاری از پست (مبالغ تسویه نشده)', 0, 'ریال'],
     ], $summaryCells);
+
+    ReportExcel::writeGeneral($exportReport['details'], $summaryInput, $export);
+    $general = $reader->load($export);
+    check('گزارش کلی همان ریز و خلاصهٔ مستقل را دارد', [], [
+        ['ریز سفارش‌ها', 'خلاصه مالی'], $cells, $summaryCells,
+    ], [
+        $general->getSheetNames(), $general->getSheet(0)->toArray(), $general->getSheet(1)->toArray(null, false, false),
+    ]);
+
+    $excluded = $reconciliation->calculate([
+        2 => order($online, $settled),
+        3 => order($postpaid, $returned),
+        4 => order($cod, 'عودتی'),
+        5 => order($postpaid, 'استفاده نشده'),
+        6 => order($free, $settled, 0, ['H'=>'']),
+        7 => order($cod, 'وضعیت نامعتبر'),
+    ], [], []);
+    check('عدم شمول آنلاین، عودتی، برگشتی، استفاده‌نشده، بدون بارکد و خطادار', [], [0,0,0,0],
+        array_map(static fn ($key) => $excluded['totals'][$key],
+            ['postpaidSettlement', 'settlementDue', 'unsettledCount', 'settledCount']));
 
 } finally {
     unlink($export);
