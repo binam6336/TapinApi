@@ -329,6 +329,28 @@ $unrecognized = $rules->evaluate(array_replace($verifiedPostpaid[0], ['V'=>12101
 check('عدم کسر دوباره تخفیف در خروجی با الگوی متفاوت', [], [0, false, 0],
     [$unrecognized['settlementAmount'], $unrecognized['panelPodActive'], $unrecognized['debit']]);
 
+$newPostpaidPod = order($postpaid, $settled, 4000000, [
+    'R'=>4099000, 'S'=>1139649, 'T'=>-1277149, 'U'=>0, 'V'=>5277149,
+]);
+$actual = $reconciliation->calculate([62 => $newPostpaidPod], [], []);
+$detail = $actual['details'][0];
+check('الگوی خدمات ۹۹۰۰۰ فقط یک کسر POD ایجاد می‌کند', [], [0, true, 5500, -5500, ['settlement','postpaidPodFee']],
+    [$detail['settlementAmount'], $detail['panelPodActive'], $actual['totals']['postpaidPodFee'],
+        $actual['balance'], array_column($detail['events'], 'type')]);
+foreach ([
+    ['I'=>$cod], ['I'=>'آنلاین'], ['X'=>$normal], ['X'=>'تایید مدیر مالی'],
+    ['X'=>$returned], ['X'=>'استفاده نشده'], ['X'=>'حذف شده'],
+    ['R'=>4099001], ['V'=>5277150], ['U'=>1, 'V'=>5277150], ['S'=>1139650],
+    ['W'=>0,'R'=>99000,'V'=>1277149],
+] as $change) {
+    $different = $rules->evaluate(array_replace($newPostpaidPod, $change));
+    check('الگوی خدمات ۹۹۰۰۰ به موارد دیگر تعمیم نمی‌یابد', $change, [false,false],
+        [$different['panelPodActive'], in_array('postpaidPodFee', array_column($different['events'], 'type'), true)]);
+}
+$withoutBarcode = $reconciliation->calculate([62 => array_replace($newPostpaidPod, ['H'=>''])], [], []);
+check('استثنای بی‌بارکد حتی با الگوی جدید اثر مالی ندارد', [], [0,0,1],
+    [$withoutBarcode['balance'],$withoutBarcode['totals']['postpaidPodFee'],count($withoutBarcode['skipped'])]);
+
 $export = tempnam(sys_get_temp_dir(), 'tapin-settlement-');
 try {
     $exportReport = $reconciliation->calculate([

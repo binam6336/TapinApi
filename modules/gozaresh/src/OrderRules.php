@@ -8,6 +8,7 @@ final class OrderRules
     public const POD = 33000;
     private const POSTPAID_SETTLEMENT_POD = 5500;
     private const POSTPAID_SERVICES = 71500;
+    private const POSTPAID_SERVICES_99000 = 99000;
     private const POD_CUTOFF = 14050215;
     public const UNUSED_FEE = 38500;
     private const METHODS = ['آنلاین', 'پس کرایه', 'ارسال رایگان', 'پرداخت در محل'];
@@ -136,6 +137,15 @@ final class OrderRules
                     if ($observedPostpaidProfile) {
                         $settlementAmount -= $metrics['U'];
                     }
+                    // In the verified 99,000-service profile, the full goods amount was
+                    // prepaid, there was no discount, and the base settlement was zero.
+                    // Recognize the wallet POD debit without changing the sale settlement.
+                    $prepaidPostpaidPodProfile = $postpaid
+                        && $metrics['tapin'] === self::POSTPAID_SERVICES_99000 + self::POD + self::POSTPAID_SETTLEMENT_POD
+                        && $metrics['U'] === 0
+                        && $metrics['W'] > 0
+                        && $metrics['R'] - $metrics['W'] === self::POSTPAID_SERVICES_99000
+                        && $settlementAmount === 0;
                     $settlementStatus = $settled ? 'تسویه شده' : 'تسویه نشده';
                     if ($settlementAmount < 0) {
                         $warnings[] = 'مبلغ تسویه منفی است و با همان علامت منظور شد.';
@@ -146,7 +156,7 @@ final class OrderRules
                     if ($settled) {
                         $financialSummary[$cod ? 'settledCod' : 'settledPostpaid'] = $settlementAmount;
                         $events[] = self::event('settlement', 1, $settlementAmount, 'تسویه پس از کسر کارمزد، تخفیف، ارسال و پیش‌پرداخت');
-                        if ($observedPostpaidProfile) {
+                        if ($observedPostpaidProfile || $prepaidPostpaidPodProfile) {
                             $panelPodActive = true;
                             $events[] = self::event('postpaidPodFee', -1, self::POSTPAID_SETTLEMENT_POD, 'کسر POD پنل در تسویهٔ پس‌کرایه');
                         }
