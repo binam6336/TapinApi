@@ -51,8 +51,8 @@ require_once resource_path('views/financial/format.php');
     <section class="panel">
       <h2><?= $result['errors'] === [] ? 'خلاصه مالی' : 'خلاصهٔ ردیف‌های قابل محاسبه' ?></h2>
       <dl class="grid summary">
-        <?php foreach (\Tapin\FinancialSummary::rows($totals) as [$label, $amount, $unit]): ?>
-          <div><dt><?= h($label) ?></dt><dd><bdi><?= h($unit === 'تعداد' ? number_format($amount) : rial($amount)) ?></bdi></dd></div>
+        <?php foreach (\Tapin\FinancialSummary::rows($totals, $result['balance']) as [$label, $amount, $unit]): ?>
+          <div><dt><?= h($label) ?></dt><dd><bdi><?= h(match ($unit) { 'تعداد' => number_format($amount), 'ریال' => rial($amount), default => $amount }) ?></bdi></dd></div>
         <?php endforeach; ?>
       </dl>
       <p class="hint"><?= h($result['count']) ?> سفارش، <?= $result['count'] - $skippedCount ?> بارکددار، <?= $skippedCount ?> بدون بارکد، <?= h($result['chargeCount']) ?> ردیف شارژ</p>

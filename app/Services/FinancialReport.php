@@ -57,7 +57,7 @@ final class FinancialReport
             }
         }
         if (FinancialSummary::hasSettlementBreakdown($result['totals'])) {
-            ReportRows::saveSummary($reportToken, $result['totals'], $result['balance'] !== null);
+            ReportRows::saveSummary($reportToken, $result['totals'], $result['balance']);
         }
         return compact('result', 'filterOptions', 'reportToken');
     }

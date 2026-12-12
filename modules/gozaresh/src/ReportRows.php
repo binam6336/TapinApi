@@ -103,10 +103,11 @@ final class ReportRows
         @rmdir($directory);
     }
 
-    public static function saveSummary(string $token, array $totals, bool $complete): void
+    public static function saveSummary(string $token, array $totals, ?int $balance): void
     {
         $path = self::directory($token);
-        $json = json_encode(compact('totals', 'complete'), JSON_THROW_ON_ERROR);
+        $complete = $balance !== null;
+        $json = json_encode(compact('totals', 'complete', 'balance'), JSON_THROW_ON_ERROR);
         if (@file_put_contents($path . '/summary.json', $json, LOCK_EX) !== strlen($json)) {
             throw new \RuntimeException('ذخیرهٔ خلاصهٔ مالی ممکن نیست.');
         }

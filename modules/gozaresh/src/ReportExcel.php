@@ -41,7 +41,7 @@ final class ReportExcel
         if (!FinancialSummary::hasSettlementBreakdown($totals)) {
             throw new \RuntimeException('برای دریافت خلاصهٔ جدید، گزارش را دوباره محاسبه کنید.');
         }
-        $rows = FinancialSummary::rows($totals);
+        $rows = FinancialSummary::rows($totals, $summary['balance'] ?? null);
         if (!$summary['complete']) {
             $rows[] = ['گزارش دارای خطای داده است. مبالغ بر اساس ردیف‌های قابل محاسبه‌اند.', null, null];
         }

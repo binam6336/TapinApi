@@ -58,7 +58,7 @@ foreach (['xlsx', 'xls'] as $extension) {
         $result = $engine->calculate($book->rows("$directory/orders.$extension", true),
             $book->rows("$directory/charges.$extension", false), $manual, $stored->append(...));
         $filters = $stored->finish();
-        ReportRows::saveSummary($stored->token, $result['totals'], $result['balance'] !== null);
+        ReportRows::saveSummary($stored->token, $result['totals'], $result['balance']);
         $page = ReportRows::page($stored->token, 1, '0012', []);
         $exports = [];
         foreach (['summary', 'details', 'filtered'] as $mode) {

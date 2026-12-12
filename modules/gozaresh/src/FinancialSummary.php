@@ -12,8 +12,8 @@ final class FinancialSummary
             $totals['settledPostpaid']);
     }
 
-    /** @return list<array{string, int, 'ریال'|'تعداد'}> */
-    public static function rows(array $totals): array
+    /** @return list<array{string, int|string, 'ریال'|'تعداد'|null}> */
+    public static function rows(array $totals, ?int $balance): array
     {
         $online = $totals['recharge'];
         $cash = $totals['positive'];
@@ -42,6 +42,7 @@ final class FinancialSummary
             ['کل مبلغ تسویه‌شده COD', $cod, 'ریال'],
             ['کل مبلغ تسویه‌شده ارسال رایگان', $free, 'ریال'],
             ['کل بستانکاری از پست (مبالغ تسویه نشده)', $totals['postalReceivable'], 'ریال'],
+            ['موجودی فعلی', $balance ?? 'قابل محاسبه نیست', $balance === null ? null : 'ریال'],
         ];
 
         return $rows;
