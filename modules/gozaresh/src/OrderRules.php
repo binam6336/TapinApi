@@ -9,6 +9,8 @@ final class OrderRules
     private const POSTPAID_SETTLEMENT_POD = 5500;
     private const POSTPAID_SERVICES = 71500;
     private const POSTPAID_SERVICES_99000 = 99000;
+    private const ONLINE_PANEL_SERVICES = 71500;
+    private const ONLINE_INSURANCE_RECONCILIATION = 55000;
     private const POD_CUTOFF = 14050215;
     public const UNUSED_FEE = 38500;
     private const METHODS = ['آنلاین', 'پس کرایه', 'ارسال رایگان', 'پرداخت در محل'];
@@ -22,6 +24,7 @@ final class OrderRules
     public function evaluate(array $order): array
     {
         $method = str_replace('-', ' ', Values::label($order['I']));
+        $panelOnline = $method === 'پرداخت آنلاین (با اعتبار پنل)';
         if (in_array($method, ['پرداخت آنلاین', 'پرداخت آنلاین (با اعتبار پنل)'], true)) {
             $method = 'آنلاین';
         }
@@ -119,9 +122,21 @@ final class OrderRules
             } else {
                 $zeroPrepayment = $cod && $metrics['W'] === 0;
                 if ($method === 'آنلاین' || $free || $zeroPrepayment) {
-                    $events[] = self::event('deduction', -1, $metrics['deducted'], $settled && $zeroPrepayment
+                    $deduction = $metrics['deducted'];
+                    $reason = $settled && $zeroPrepayment
                         ? 'کسر اولیهٔ هزینهٔ پرداخت در محل با پیش‌پرداخت صفر'
-                        : 'کسر هزینه مطابق روش پرداخت');
+                        : 'کسر هزینه مطابق روش پرداخت';
+                    // The export has no insurance column. Require both observed
+                    // amount identities before applying this reconciliation exception.
+                    if ($panelOnline && $settled && trim((string) ($order['H'] ?? $order['barcode'] ?? '')) !== ''
+                        && ($pod ?? 0) === self::POD && $metrics['T'] < 0 && $metrics['S'] > 0
+                        && $metrics['R'] > self::ONLINE_PANEL_SERVICES && $metrics['U'] === 0 && $metrics['W'] === 0
+                        && $metrics['V'] - $metrics['R'] - $metrics['S'] === self::POD
+                        && $deduction - $metrics['S'] === self::ONLINE_PANEL_SERVICES + self::POD + self::ONLINE_INSURANCE_RECONCILIATION) {
+                        $deduction -= self::ONLINE_INSURANCE_RECONCILIATION;
+                        $reason = 'کسر هزینه با تعدیل ۵۵٬۰۰۰ ریالی بیمه طبق الگوی تطبیق';
+                    }
+                    $events[] = self::event('deduction', -1, $deduction, $reason);
                 }
                 if ($settled && $zeroPrepayment) {
                     $events[] = self::event('refund', 1, $metrics['deducted'], 'برگشت کسر اولیه هنگام تسویه');

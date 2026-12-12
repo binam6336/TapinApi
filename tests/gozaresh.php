@@ -351,6 +351,27 @@ $withoutBarcode = $reconciliation->calculate([62 => array_replace($newPostpaidPo
 check('استثنای بی‌بارکد حتی با الگوی جدید اثر مالی ندارد', [], [0,0,1],
     [$withoutBarcode['balance'],$withoutBarcode['totals']['postpaidPodFee'],count($withoutBarcode['skipped'])]);
 
+$insuranceProfile = order($panelOnline, $settled, 0, [
+    'R'=>5071500, 'S'=>1000000, 'T'=>-1159500, 'U'=>0, 'V'=>6104500,
+]);
+$insuranceReport = $reconciliation->calculate([9=>$insuranceProfile], [], []);
+$insured = $insuranceReport['details'][0];
+check('تعدیل بیمه فقط در کسر مانده اعمال می‌شود', [], [-1104500, 1159500, 1104500, null, false],
+    [$insuranceReport['balance'], $insured['metrics']['deducted'], $insured['debit'],
+        $insured['settlementAmount'], $insured['panelPodActive']]);
+foreach ([
+    ['I'=>$online], ['I'=>'پرداخت آنلاین'], ['I'=>$free], ['I'=>$cod], ['I'=>$postpaid],
+    ['E'=>'1405-02-15'], ['X'=>$normal], ['X'=>'حذف شده'], ['X'=>$returned],
+    ['U'=>1], ['W'=>1], ['V'=>6104501], ['T'=>-1159499], ['S'=>1000001], ['R'=>5071499],
+] as $change) {
+    $different = $reconciliation->calculate([9=>array_replace($insuranceProfile, $change)], [], [])['details'][0];
+    check('تعدیل بیمه برای الگوهای دیگر فعال نمی‌شود', $change, false,
+        str_contains($different['events'][0]['reason'] ?? '', 'تعدیل'));
+}
+$insuranceNoBarcode = $reconciliation->calculate([9=>array_replace($insuranceProfile, ['H'=>''])], [], []);
+check('تعدیل بیمه برای سفارش بی‌بارکد اثر ندارد', [], [0,1],
+    [$insuranceNoBarcode['balance'],count($insuranceNoBarcode['skipped'])]);
+
 $export = tempnam(sys_get_temp_dir(), 'tapin-settlement-');
 try {
     $exportReport = $reconciliation->calculate([
