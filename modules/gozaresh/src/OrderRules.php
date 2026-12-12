@@ -197,6 +197,12 @@ final class OrderRules
             }
         }
 
+        // Pending settlement is a reporting subtotal, not a wallet event or postal receivable.
+        if ($settlementStatus === 'تسویه نشده') {
+            $key = $cod ? 'unsettledCod' : ($postpaid ? 'unsettledPostpaid' : 'unsettledFree');
+            $financialSummary[$key] = $settlementAmount;
+        }
+
         $credit = $debit = 0;
         foreach ($events as &$event) {
             $event += array_intersect_key($order, array_flip(['row', 'barcode', 'date', 'method', 'status']));

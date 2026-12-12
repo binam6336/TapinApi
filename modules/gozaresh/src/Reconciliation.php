@@ -13,7 +13,7 @@ final class Reconciliation
         $totals = array_fill_keys([
             'recharge', 'deduction', 'unused', 'refund', 'goods', 'packaging', 'settlement',
             'postpaidPodFee', 'postpaidSettlement', 'postalReceivable', 'settledCod', 'settledPostpaid',
-            'settledFree', 'settlementDue', 'unsettledCount', 'settledCount', 'expense', 'positive', 'subscription',
+            'settledFree', 'settlementDue', 'unsettledPostpaid', 'unsettledCod', 'unsettledFree', 'unsettledCount', 'settledCount', 'expense', 'positive', 'subscription',
         ], 0);
 
         foreach (['expense', 'positive', 'subscription'] as $field) {

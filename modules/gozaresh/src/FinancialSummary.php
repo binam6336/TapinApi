@@ -9,7 +9,7 @@ final class FinancialSummary
     {
         return isset($totals['settlementDue'], $totals['postpaidSettlement'], $totals['unsettledCount'],
             $totals['settledCount'], $totals['postalReceivable'], $totals['settledCod'], $totals['settledFree'],
-            $totals['settledPostpaid']);
+            $totals['settledPostpaid'], $totals['unsettledPostpaid'], $totals['unsettledCod'], $totals['unsettledFree']);
     }
 
     /** @return list<array{string, int|string, 'ریال'|'تعداد'|null}> */
@@ -27,6 +27,8 @@ final class FinancialSummary
         $free = Values::add($totals['settledFree'], $totals['packaging']);
         $settled = Values::add(Values::add($postpaid, $cod), $free);
 
+        $unsettled = Values::add(Values::add($totals['unsettledPostpaid'], $totals['unsettledCod']), $totals['unsettledFree']);
+
         $rows = [
             ['کل شارژ انجام شده', Values::add($online, $cash), 'ریال'],
             ['شارژ آنلاین', $online, 'ریال'],
@@ -41,7 +43,11 @@ final class FinancialSummary
             ['تعداد تسویه‌های انجام‌شده', $totals['settledCount'], 'تعداد'],
             ['کل مبلغ تسویه‌شده COD', $cod, 'ریال'],
             ['کل مبلغ تسویه‌شده ارسال رایگان', $free, 'ریال'],
-            ['کل بستانکاری از پست (مبالغ تسویه نشده)', $totals['postalReceivable'], 'ریال'],
+            ['مجموع تسویه انجام‌نشده', $unsettled, 'ریال'],
+            ['مبلغ تسویه‌نشده پس‌کرایه', $totals['unsettledPostpaid'], 'ریال'],
+            ['مبلغ تسویه‌نشده COD', $totals['unsettledCod'], 'ریال'],
+            ['مبلغ تسویه‌نشده ارسال رایگان', $totals['unsettledFree'], 'ریال'],
+            ['کل بستانکاری از پست (توزیع شد یا تأیید مدیر مالی)', $totals['postalReceivable'], 'ریال'],
             ['موجودی فعلی', $balance ?? 'قابل محاسبه نیست', $balance === null ? null : 'ریال'],
         ];
 

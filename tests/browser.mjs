@@ -99,7 +99,7 @@ try {
     assert.equal(await page.getByRole('columnheader', { name: 'مبلغ تسویه', exact: true }).count(), 1);
     assert.equal(await page.getByRole('columnheader', { name: 'وضعیت تسویه', exact: true }).count(), 1);
     assert.equal(await page.getByRole('columnheader', { name: 'بسته‌بندی', exact: true }).count(), 0);
-    assert.equal(await page.getByText('کل بستانکاری از پست (مبالغ تسویه نشده)', { exact: true }).count(), 1);
+    assert.equal(await page.getByText('کل بستانکاری از پست (توزیع شد یا تأیید مدیر مالی)', { exact: true }).count(), 1);
     const currentBalance = page.locator('.summary > div').filter({ has: page.getByText('موجودی فعلی', { exact: true }) });
     assert.equal(await currentBalance.locator('dd').textContent(), await page.locator('.balance strong').textContent());
     await page.getByText('سفارش‌های کنارگذاشته‌شدهٔ بدون بارکد', { exact: false }).waitFor(waits);

@@ -125,8 +125,20 @@ check('خلاصه مالی به تفکیک و بستانکاری', [], [
 ], $summaryAmounts);
 
 $displayTotals = array_replace($summary['totals'], ['subscription'=>8000, 'postpaidPodFee'=>5500]);
-check('تفکیک شارژ، هزینه‌ها و تسویه در گزارش کلی', [], [1220000,1200000,20000,43000,605500,477000,0,2390100,956100,3,2,476100,480000,1584000,-1234],
+check('تفکیک شارژ، هزینه‌ها و تسویه در گزارش کلی', [], [1220000,1200000,20000,43000,605500,477000,0,2390100,956100,3,2,476100,480000,1434000,477000,477000,480000,1584000,-1234],
     array_column(\Tapin\FinancialSummary::rows($displayTotals, -1234), 1));
+
+$awaiting = $reconciliation->calculate([
+    2=>order($free, 'استان توزیع'),
+    3=>order('پس-کرایه', $normal, 478000),
+    4=>order($cod, 'قبول شد', 900),
+    5=>order($online, $normal),
+    6=>order($free, $normal, 0, ['H'=>'']),
+], [], []);
+check('تسویه‌نشده‌ها به تفکیک، مستقل از بستانکاری پست', [], [955100, -1000, 476100, 480000, 0, 3, 0, -300000],
+    [...array_map(static fn ($key) => $awaiting['totals'][$key], [
+        'settlementDue', 'unsettledPostpaid', 'unsettledCod', 'unsettledFree', 'postalReceivable', 'unsettledCount', 'settledCount',
+    ]), $awaiting['balance']]);
 
 $rules = new OrderRules();
 foreach ([0, 900] as $prepaid) {
@@ -140,7 +152,7 @@ foreach ([0, 900] as $prepaid) {
         $result = $rules->evaluate(order($cod, $status, $prepaid));
         $events = $prepaid === 0 ? ['deduction'=>150000] : [];
         check('بستانکاری COD قبل از تسویه', [$status, $prepaid],
-            [['postalReceivable'=>477000 - $prepaid + ($prepaid === 0 ? 150000 : 0)], $events],
+            [['postalReceivable'=>477000 - $prepaid + ($prepaid === 0 ? 150000 : 0), 'unsettledCod'=>477000 - $prepaid], $events],
             [$result['financialSummary'], array_column($result['events'], 'amount', 'type')]);
     }
 
@@ -409,7 +421,11 @@ try {
         ['تعداد تسویه‌های انجام‌شده', 3, 'تعداد'],
         ['کل مبلغ تسویه‌شده COD', 476100, 'ریال'],
         ['کل مبلغ تسویه‌شده ارسال رایگان', 0, 'ریال'],
-        ['کل بستانکاری از پست (مبالغ تسویه نشده)', 0, 'ریال'],
+        ['مجموع تسویه انجام‌نشده', 227000, 'ریال'],
+        ['مبلغ تسویه‌نشده پس‌کرایه', 227000, 'ریال'],
+        ['مبلغ تسویه‌نشده COD', 0, 'ریال'],
+        ['مبلغ تسویه‌نشده ارسال رایگان', 0, 'ریال'],
+        ['کل بستانکاری از پست (توزیع شد یا تأیید مدیر مالی)', 0, 'ریال'],
         ['موجودی فعلی', 469600, 'ریال'],
     ], $summaryCells);
 

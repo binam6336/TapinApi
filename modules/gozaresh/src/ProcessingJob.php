@@ -6,7 +6,7 @@ namespace Tapin;
 final class ProcessingJob
 {
     private const MAX_BATCH = 5000;
-    private const RULES_VERSION = 4;
+    private const RULES_VERSION = 5;
 
     public static function step(string $token, int $version, int $size, array $manual): array
     {
