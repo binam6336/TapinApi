@@ -15,24 +15,24 @@
   </div>
 </header>
 <div class="home-cards" aria-label="ابزارها">
-  @foreach (config('dashboard.groups') as $group => [$category, $links])
-    @php($visible = array_filter($links, fn ($link) => $homeAccess->allows($link[2])))
-    @continue(!$visible)
-    <section class="home-category" aria-labelledby="home-{{ $group }}">
-      <h2 class="category-title" id="home-{{ $group }}" lang="en" dir="ltr">{{ $category }}</h2>
-      @foreach ($visible as [$route, $icon, $permission, $label, $description])
-        <a class="panel home-card home-card-{{ $icon }}" href="{{ route($route) }}">
-          <div class="card-top">
-            <span class="home-icon">@include('partials.icon', ['icon' => $icon])</span>
-            <span class="card-arrow">@include('partials.icon', ['icon' => 'arrow'])</span>
-          </div>
-          <div><h3>{{ $label }}</h3><p>{{ $description }}</p></div>
-        </a>
-      @endforeach
-    </section>
+  @foreach (config('dashboard.groups') as [$category, $links])
+    @foreach ($links as [$route, $icon, $permission, $label, $description])
+      @continue(!$homeAccess->allows($permission))
+      <a class="panel home-card home-card-{{ $icon }}" href="{{ route($route) }}">
+        <div class="card-top">
+          <span class="home-icon">@include('partials.icon', ['icon' => $icon])</span>
+          <span class="card-arrow">@include('partials.icon', ['icon' => 'arrow'])</span>
+        </div>
+        <div>
+          <span class="home-card-category" lang="en" dir="ltr">{{ $category }}</span>
+          <h2>{{ $label }}</h2>
+          <p>{{ $description }}</p>
+        </div>
+      </a>
+    @endforeach
   @endforeach
 </div>
-@if(!$homeAccess->allows('postal') && !$homeAccess->allows('view.woo') && !$homeAccess->allows('view.financial') && !$homeAccess->allows('wallet') && !$homeAccess->allows('users'))
+@if(!$homeAccess->allows('postal') && !$homeAccess->allows('view.woo') && !$homeAccess->allows('view.financial') && !$homeAccess->allows('wallet') && !$homeAccess->allows('settings'))
   <p class="panel muted">برای این حساب هنوز دسترسی‌ای تعریف نشده است.</p>
 @endif
 @endsection

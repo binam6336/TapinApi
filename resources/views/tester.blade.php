@@ -1,6 +1,6 @@
 @extends('layouts.dashboard', ['title' => $section === 'postal' ? 'تست API تاپین' : 'بررسی ووکامرس'])
 @push('head')
-<script type="module" src="{{ asset('app.js') }}?v=5"></script>
+<script type="module" src="{{ asset('app.js') }}?v=6"></script>
 @endpush
 @section('content')
 <header class="hero service-hero">

@@ -58,11 +58,10 @@ h1, h2, h3 { font-weight: 670; }
 .brand { display: inline-flex; align-items: center; gap: 12px; align-self: start; padding-inline: 8px; font-size: 22px; font-weight: 720; line-height: 1.45; }
 .brand-mark { inline-size: 42px; block-size: 42px; }
 .brand-caption { display: block; color: var(--muted); font-size: 11px; font-weight: 450; margin-block-start: 2px; }
-.section-nav, .navigation-category, .home-category, .sidebar-tools { display: grid; gap: 5px; align-content: start; }
+.section-nav, .navigation-category, .sidebar-tools { display: grid; gap: 5px; align-content: start; }
 .navigation-category { margin-block-start: 8px; min-width: 0; }
 .category-title { font-size: 12px; color: var(--muted); margin: 0; text-align: right; }
 .navigation-category .category-title { padding-inline: 11px; }
-.home-category { gap: 10px; min-width: 0; }
 .section-nav a, .sidebar-tools button, .logout button {
   position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 10px;
   width: 100%; min-height: 45px; padding: 8px 11px;
@@ -127,14 +126,14 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 .home-card-woocommerce { --card-color: #d3b9f1; }
 .home-card-financial { --card-color: #9ce5c8; }
 .home-card-wallet { --card-color: #f5bb68; }
-.home-card-users { --card-color: #9bd6f3; }
-.home-card:hover { background: var(--surface); border-color: var(--card-color); transform: translateY(-2px); }
+.home-card-settings { --card-color: #9bd6f3; }
+.home-card:hover { background: var(--surface); border-color: var(--card-color); }
 .card-top { display: flex; align-items: center; justify-content: space-between; }
 .home-icon, .card-arrow { display: grid; place-items: center; color: var(--card-color); }
 .home-icon { width: 46px; height: 46px; border-radius: 13px; background: color-mix(in srgb, var(--card-color) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--card-color) 28%, var(--border)); }
 .card-arrow { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); }
 .card-arrow .ui-icon { width: 15px; height: 15px; }
-.home-card h3 { margin: 0 0 4px; font-size: 17px; }
+.home-card h2 { margin: 0 0 4px; font-size: 17px; }
 .home-card p { color: var(--muted); font-size: 12px; }
 h2 { font-size: 17px; margin-bottom: 12px; }
 h3 { font-size: 14px; margin-block: 18px 8px; }
@@ -221,7 +220,6 @@ dialog::backdrop { background: #070a10c2; backdrop-filter: blur(2px); }
   background: color-mix(in srgb, var(--accent) 13%, var(--input));
   font: bold 16px monospace;
 }
-.connection-directory { width: min(650px, calc(100% - 30px)); max-height: 85vh; }
 .connection-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 12px; margin-top: 16px; }
 .connection-group { min-width: 0; border: 1px solid var(--border); border-inline-start: 3px solid var(--connection-color); border-radius: 12px; padding: 12px; }
 .connection-group h3 { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 7px; }
@@ -241,8 +239,8 @@ dialog::backdrop { background: #070a10c2; backdrop-filter: blur(2px); }
 .response-viewer mark { color: #201500; background: #ffd05f; border-radius: 3px; }
 .orders + .response-viewer, dialog > .response-viewer { margin-top: 16px; }
 
-.request-settings form { display: grid; gap: 14px; margin-top: 16px; }
-.request-settings form button { justify-self: start; }
+.settings-content form { display: grid; gap: 14px; margin-top: 16px; }
+.settings-content form button { justify-self: start; }
 .request-telemetry {
   position: relative;
   display: inline-flex;
@@ -389,3 +387,7 @@ dialog::backdrop { background: #070a10c2; backdrop-filter: blur(2px); }
 .wallet-difference dd { color: var(--accent); }
 .wallet-id { margin-block: 8px; overflow-wrap: anywhere; }
 .wallet-result pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.home-card-category { display: inline-block; font-size: 11px; color: var(--card-color); margin-block-end: 4px; }
+.settings-content { display: grid; gap: 15px; margin-block-start: 20px; }
+.settings-content #settings-timeout { max-width: 12rem; }

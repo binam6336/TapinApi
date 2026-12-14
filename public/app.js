@@ -1,4 +1,6 @@
-const catalog = await fetch(new URL('./catalog.json', import.meta.url)).then(response => response.json());
+const section = document.body.dataset.section;
+const catalog = section === 'settings' ? null
+  : await fetch(new URL('./catalog.json', import.meta.url)).then(response => response.json());
 
 const services = {
   woo: { title: 'ووکامرس', description: 'سطح دسترسی کلید فروشگاه را بررسی کنید و آخرین سفارش‌ها را ببینید.', icon: 'W', color: '#bda9ff', fields: ['site', 'key', 'secret'] },
@@ -13,7 +15,7 @@ const placeholders = { site: 'https://shop.example.com', key: 'ck_…', secret: 
 const number = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 8 });
 const byId = id => document.getElementById(id);
 
-const servicePermissions = JSON.parse(byId('nav').dataset.services);
+const servicePermissions = JSON.parse((byId('nav') ?? byId('settings-connections'))?.dataset.services ?? '{}');
 
 function node(tag, text = '', className = '') {
   const element = document.createElement(tag);
@@ -1396,141 +1398,105 @@ function shippingView(service, view) {
   return connection;
 }
 
-const views = new Map();
-const section = document.body.dataset.section;
-const activeServices = (section === 'woocommerce' ? ['woo'] : ['post', 'tipax', 'rail'])
-  .filter(service => Object.hasOwn(servicePermissions, service));
-const nav = byId('nav');
-function show(service) {
-  const config = services[service];
-  for (const tab of nav.children) {
-    if (tab.dataset.service === service) tab.setAttribute('aria-current', 'page');
-    else tab.removeAttribute('aria-current');
-  }
-  document.documentElement.style.setProperty('--service-accent', config.color);
-  byId('service-title').textContent = config.title;
-  byId('service-description').textContent = config.description;
-  byId('hero-icon').replaceChildren(serviceIcon(config, 'hero-service-icon'));
-  if (!views.has(service)) {
-    const content = node('div', '', 'workspace');
-    const connection = service === 'woo' ? wooView(content) : shippingView(service, content);
-    views.set(service, { content, connection });
-  }
-  const current = byId('workspace');
-  const { content: next, connection } = views.get(service);
-  if (current !== next) {
-    current.removeAttribute('id');
-    next.id = 'workspace';
-    current.replaceWith(next);
-  }
-  return connection;
-}
-for (const service of activeServices) {
-  const config = services[service];
-  const tab = button(config.title, () => { location.hash = service; });
-  tab.dataset.service = service;
-  const icon = serviceIcon(config, 'nav-icon');
-  icon.style.setProperty('--nav-color', config.color);
-  tab.prepend(icon);
-  nav.append(tab);
-}
-const settings = node('dialog', '', 'request-settings');
-settings.setAttribute('aria-label', 'تنظیمات');
-const settingsHeader = node('div', '', 'topline');
-settingsHeader.append(node('h2', 'تنظیمات'), button('بستن', () => settings.close()));
-const settingsForm = node('form');
-const timeoutInput = node('input');
-Object.assign(timeoutInput, { type: 'number', min: '1', max: '60', step: '1', dir: 'ltr', required: true });
-const saveSettings = node('button', 'ذخیره', 'primary');
-saveSettings.type = 'submit';
-settingsForm.append(field('زمان انتظار پاسخ (ثانیه)', timeoutInput), saveSettings);
-settingsForm.addEventListener('submit', event => {
-  event.preventDefault();
-  configuredRequestTimeout = requestTimeout = timeoutInput.valueAsNumber;
-  try { localStorage.setItem(timeoutKey, String(requestTimeout)); }
-  catch { /* The setting remains available for this page. */ }
-  settings.close();
-});
-settings.append(settingsHeader, settingsForm);
-document.body.append(settings);
-byId('settings-entry').addEventListener('click', () => {
-  timeoutInput.value = String(requestTimeout);
-  settings.showModal();
-  timeoutInput.focus();
-});
-
-const directory = node('dialog', '', 'connection-directory');
-directory.setAttribute('aria-label', 'لیست اتصال‌ها');
-const directoryHeader = node('div', '', 'topline');
-directoryHeader.append(node('h2', 'لیست اتصال‌ها'), button('بستن', () => directory.close()));
-const directoryStatus = status();
-const directoryList = node('div', '', 'connection-groups');
-directory.append(directoryHeader, directoryStatus, directoryList);
-document.body.append(directory);
-
-const directoryButton = byId('connection-index');
-directoryButton.setAttribute('aria-haspopup', 'dialog');
-directoryButton.addEventListener('click', async () => {
-  directoryList.replaceChildren();
-  report(directoryStatus, 'در حال دریافت اتصال‌ها…');
-  directory.showModal();
-  directoryButton.disabled = true;
-  try {
-    const entries = Object.entries(services).filter(([service]) => Object.hasOwn(servicePermissions, service));
-    const results = await Promise.allSettled(entries.map(([service]) => api(service, 'profiles')));
-    for (const [index, [service, config]] of entries.entries()) {
-      const result = results[index];
-      const group = node('section', '', 'connection-group');
-      group.style.setProperty('--connection-color', config.color);
-      const heading = node('h3');
-      const serviceName = node('span', '', 'directory-service');
-      serviceName.append(serviceIcon(config, 'nav-icon'), node('span', config.title));
-      heading.append(serviceName);
-      group.append(heading);
-      if (result.status === 'fulfilled') {
-        heading.append(node('span', number.format(result.value.length), 'badge'));
-        if (result.value.length === 0) group.append(node('p', 'اتصال ذخیره‌شده‌ای وجود ندارد.', 'muted'));
-        for (const profile of result.value) {
-          group.append(button(profile.name, async () => {
-            try {
-              if (!activeServices.includes(service)) {
-                const destination = new URL(service === 'woo' ? document.body.dataset.woocommerce : document.body.dataset.postal);
-                destination.searchParams.set('profile', String(profile.id));
-                destination.hash = service;
-                location.href = destination.href;
-                return;
-              }
-              const connection = show(service);
-              location.hash = service;
-              await connection.openProfile(profile);
-              directory.close();
-              connection.panel.querySelector('[aria-pressed="true"]')?.focus();
-            } catch (error) {
-              report(directoryStatus, error.message, 'error');
-            }
-          }, 'directory-profile'));
-        }
-      } else {
-        group.append(node('p', result.reason.message, 'error'));
-      }
-      directoryList.append(group);
+async function initializeSettings() {
+  const form = byId('settings-form');
+  if (!form) return;
+  const input = byId('settings-timeout');
+  const message = byId('settings-status');
+  input.value = String(requestTimeout);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    try {
+      localStorage.setItem(timeoutKey, String(input.valueAsNumber));
+      report(message, 'زمان انتظار ذخیره شد.', 'ok');
+    } catch {
+      report(message, 'ذخیرهٔ تنظیمات در این مرورگر ممکن نیست.', 'error');
     }
-    report(directoryStatus, '');
-  } finally {
-    directoryButton.disabled = false;
-  }
-});
-function selectService() {
-  const service = location.hash.slice(1);
-  return show(activeServices.includes(service) ? service : activeServices[0]);
-}
-window.addEventListener('hashchange', selectService);
-const connection = selectService();
-const profileId = Number(new URLSearchParams(location.search).get('profile'));
-if (Number.isSafeInteger(profileId) && profileId > 0) {
-  connection.openProfile({ id: profileId }).catch(error => {
-    const message = status();
-    report(message, error.message, 'error');
-    connection.panel.append(message);
   });
+
+  const list = byId('settings-connections');
+  const entries = Object.entries(services).filter(([service]) => Object.hasOwn(servicePermissions, service));
+  const results = await Promise.allSettled(entries.map(([service]) => api(service, 'profiles')));
+  list.replaceChildren(...entries.map(([service, config], index) => {
+    const group = node('section', '', 'connection-group');
+    group.style.setProperty('--connection-color', config.color);
+    const heading = node('h3');
+    const label = node('span', '', 'directory-service');
+    label.append(serviceIcon(config, 'nav-icon'), node('span', config.title));
+    heading.append(label);
+    group.append(heading);
+    const result = results[index];
+    if (result.status === 'rejected') {
+      group.append(node('p', result.reason.message, 'error'));
+      return group;
+    }
+    heading.append(node('span', number.format(result.value.length), 'badge'));
+    if (!result.value.length) group.append(node('p', 'اتصال ذخیره‌شده‌ای وجود ندارد.', 'muted'));
+    for (const profile of result.value) {
+      const destination = new URL(service === 'woo' ? document.body.dataset.woocommerce : document.body.dataset.postal);
+      destination.searchParams.set('profile', String(profile.id));
+      destination.hash = service;
+      const link = node('a', profile.name, 'button secondary directory-profile');
+      link.href = destination.href;
+      group.append(link);
+    }
+    return group;
+  }));
 }
+
+function initializeTester() {
+  const views = new Map();
+  const activeServices = (section === 'woocommerce' ? ['woo'] : ['post', 'tipax', 'rail'])
+    .filter(service => Object.hasOwn(servicePermissions, service));
+  const nav = byId('nav');
+  function show(service) {
+    const config = services[service];
+    for (const tab of nav.children) {
+      if (tab.dataset.service === service) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    }
+    document.documentElement.style.setProperty('--service-accent', config.color);
+    byId('service-title').textContent = config.title;
+    byId('service-description').textContent = config.description;
+    byId('hero-icon').replaceChildren(serviceIcon(config, 'hero-service-icon'));
+    if (!views.has(service)) {
+      const content = node('div', '', 'workspace');
+      const connection = service === 'woo' ? wooView(content) : shippingView(service, content);
+      views.set(service, { content, connection });
+    }
+    const current = byId('workspace');
+    const { content: next, connection } = views.get(service);
+    if (current !== next) {
+      current.removeAttribute('id');
+      next.id = 'workspace';
+      current.replaceWith(next);
+    }
+    return connection;
+  }
+  for (const service of activeServices) {
+    const config = services[service];
+    const tab = button(config.title, () => { location.hash = service; });
+    tab.dataset.service = service;
+    const icon = serviceIcon(config, 'nav-icon');
+    icon.style.setProperty('--nav-color', config.color);
+    tab.prepend(icon);
+    nav.append(tab);
+  }
+  function selectService() {
+    const service = location.hash.slice(1);
+    return show(activeServices.includes(service) ? service : activeServices[0]);
+  }
+  window.addEventListener('hashchange', selectService);
+  const connection = selectService();
+  const profileId = Number(new URLSearchParams(location.search).get('profile'));
+  if (Number.isSafeInteger(profileId) && profileId > 0) {
+    connection.openProfile({ id: profileId }).catch(error => {
+      const message = status();
+      report(message, error.message, 'error');
+      connection.panel.append(message);
+    });
+  }
+}
+
+if (section === 'settings') void initializeSettings();
+else initializeTester();

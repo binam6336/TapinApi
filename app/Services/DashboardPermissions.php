@@ -34,6 +34,7 @@ final class DashboardPermissions
         return match ($permission) {
             'postal' => (bool) array_filter(self::SHIPPING, fn ($service) => $this->allows('view.'.$service)),
             'wallet' => $this->allows('view.wallet') && $this->allows('view.post'),
+            'settings' => $this->allows('postal') || $this->allows('view.woo') || $this->allows('users'),
             'users' => $this->allows('user.create') || $this->allows('user.edit') || $this->allows('user.delete'),
             default => $this->full || in_array($permission, $this->granted, true),
         };

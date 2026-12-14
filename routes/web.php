@@ -16,6 +16,7 @@ Route::middleware(ResponseHeaders::class)->group(function (): void {
     Route::post('/logout', [DashboardController::class, 'logout'])->name('logout');
 
     Route::middleware(DashboardAccess::class)->group(function (): void {
+        Route::view('/settings', 'settings', ['section' => 'settings'])->middleware(DashboardAccess::class.':settings')->name('settings');
         Route::view('/postal', 'tester', ['section' => 'postal'])->middleware(DashboardAccess::class.':postal')->name('postal');
         Route::view('/woocommerce', 'tester', ['section' => 'woocommerce'])->middleware(DashboardAccess::class.':view.woo')->name('woocommerce');
         Route::post('/woocommerce/export', WooOrdersExportController::class)->middleware(DashboardAccess::class.':view.woo')->name('woocommerce.export');

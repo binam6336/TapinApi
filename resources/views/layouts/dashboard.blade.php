@@ -7,7 +7,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{{ $title }} | تاپین</title>
   <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-  <link rel="stylesheet" href="{{ asset('style.css') }}?v=8">
+  <link rel="stylesheet" href="{{ asset('style.css') }}?v=9">
   @stack('head')
 </head>
 @php($navigationAccess = \App\Http\Middleware\DashboardAccess::permissions(request()))
@@ -22,24 +22,16 @@
         <a href="{{ rtrim(route('home'), '/') . '/' }}" @if($section === 'home') aria-current="page" @endif>
           @include('partials.icon', ['icon' => 'home']) خانه
         </a>
-        @php($testerTools = in_array($section, ['postal', 'woocommerce'], true))
         @foreach (config('dashboard.groups') as $group => [$category, $links])
           @php($visible = array_filter($links, fn ($link) => $navigationAccess?->allows($link[2])))
-          @php($showTools = $testerTools && $group === 'settings')
-          @continue(!$visible && !$showTools)
+          @continue(!$visible)
           <div class="navigation-category" role="group" aria-labelledby="nav-{{ $group }}">
             <h2 class="category-title" id="nav-{{ $group }}" lang="en" dir="ltr">{{ $category }}</h2>
             @foreach ($visible as [$route, $icon, $permission, $label])
-              <a href="{{ route($route) }}" @if($section === $icon) aria-current="page" @endif>
+              <a href="{{ route($route) }}" @if($section === $icon || ($section === 'users' && $icon === 'settings')) aria-current="page" @endif>
                 @include('partials.icon', ['icon' => $icon]) {{ $label }}
               </a>
             @endforeach
-            @if ($showTools)
-              <div class="sidebar-tools">
-                <button class="connection-index" id="connection-index" type="button">@include('partials.icon', ['icon' => 'connections'])لیست اتصال‌ها</button>
-                <button class="settings-entry" id="settings-entry" type="button" aria-haspopup="dialog">@include('partials.icon', ['icon' => 'settings'])تنظیمات درخواست</button>
-              </div>
-            @endif
           </div>
         @endforeach
       </nav>
