@@ -88,6 +88,7 @@ async function api(service, action, input, signal) {
   if (!response.ok) {
     const error = new Error(result?.error ?? 'درخواست ناموفق بود. HTTP ' + response.status);
     error.status = response.status;
+    error.responseBody = result?.upstream?.body ?? (result ? JSON.stringify(result, null, 2) : null);
     throw error;
   }
   return result;
@@ -901,6 +902,10 @@ function wooView(view) {
       ]));
     } catch (error) {
       detailsTiming.fail(error);
+      if (error.responseBody) {
+        detailsResponse.update(error.responseBody);
+        detailsResponse.panel.hidden = false;
+      }
       report(detailsStatus, error.message, 'error');
     } finally { details.disabled = false; }
   });
@@ -952,6 +957,10 @@ function wooView(view) {
         details.hidden = false;
       } catch (error) {
         ordersTiming.fail(error);
+        if (error.responseBody) {
+          ordersResponse.update(error.responseBody);
+          ordersResponse.panel.hidden = false;
+        }
         scope.textContent = 'نامشخص';
         report(note, 'دسترسی خواندن تأیید نشد.');
         report(orderStatus, error.message, 'error');

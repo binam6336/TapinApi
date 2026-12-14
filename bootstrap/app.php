@@ -24,7 +24,9 @@ return Application::configure(basePath: dirname(__DIR__))
             return false;
         });
         $exceptions->render(function (AppError $error, Request $request) {
-            return response()->json(['error' => $error->getMessage()], $error->getCode(), [], JSON_INVALID_UTF8_SUBSTITUTE);
+            $body = ['error' => $error->getMessage()];
+            if ($error->upstream !== null) $body['upstream'] = $error->upstream;
+            return response()->json($body, $error->getCode(), [], JSON_INVALID_UTF8_SUBSTITUTE);
         });
         $exceptions->render(function (HttpExceptionInterface $error, Request $request) {
             if (!$request->is('api/*')) return null;

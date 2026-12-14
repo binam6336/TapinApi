@@ -78,6 +78,24 @@ final class MigrationTest extends TestCase
         }
     }
 
+    public function test_woocommerce_check_preserves_the_original_error_json(): void
+    {
+        config(['tapin.dashboard_password'=>'', 'tapin.creator_password'=>'']);
+        $upstream = new class extends UpstreamClient {
+            public function upstream(string $url, int $deadline, string $method = 'GET', ?string $auth = null, ?string $body = null): array
+            {
+                return ['status'=>403, 'body'=>'{"code":"rest_forbidden", "data":{"status":403,"token":"ck_fixture"}}'];
+            }
+        };
+        $this->app->instance(UpstreamClient::class, $upstream);
+        $input = ['limit'=>10, 'values'=>['site'=>'https://store.example.com', 'key'=>'ck_fixture', 'secret'=>'cs_fixture']];
+        foreach (['run', 'details'] as $action) {
+            $this->postJson('/api/woo/'.$action, $input)->assertStatus(502)
+                ->assertJsonPath('upstream.status', 403)
+                ->assertJsonPath('upstream.body', '{"code":"rest_forbidden", "data":{"status":403,"token":"[redacted]"}}');
+        }
+    }
+
     private function fixture(): UpstreamClient
     {
         $fixture = new class extends UpstreamClient {

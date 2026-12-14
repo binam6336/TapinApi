@@ -202,6 +202,12 @@ final class WooCommerceService
         return ['host' => $host, 'orders' => $orders];
     }
 
+    private function responseError(string $message, array $response, array $values, string $auth): AppError
+    {
+        $body = str_replace([$auth, substr($auth, 6), $values['key'], $values['secret']], '[redacted]', $response['body']);
+        return new AppError(502, $message, ['status' => $response['status'], 'body' => $body]);
+    }
+
     public function woo(array $values, object $input, bool $details, int $timeout): array {
         $deadline = hrtime(true) + $timeout * 1_000_000_000;
         $site = $this->wooCredentials($values);
@@ -213,7 +219,7 @@ final class WooCommerceService
             $data = json_decode($response['body'], true);
             $env = $data['environment'] ?? null;
             if ($response['status'] !== 200 || !is_array($env)) {
-                throw new AppError(502, 'جزئیات سیستم در دسترس نیست. دسترسی کاربر به وضعیت ووکامرس را بررسی کنید. HTTP ' . $response['status']);
+                throw $this->responseError('جزئیات سیستم در دسترس نیست. دسترسی کاربر به وضعیت ووکامرس را بررسی کنید. HTTP ' . $response['status'], $response, $values, $auth);
             }
             return array_intersect_key($env, array_flip(['version', 'wp_version', 'php_version', 'wp_memory_limit'])) +
                 ['https' => $data['security']['secure_connection'] ?? null];
@@ -224,17 +230,17 @@ final class WooCommerceService
         $response = $this->client->upstream($endpoint . '?per_page=' . $limit, $deadline, auth: $auth);
         $status = $response['status'];
         if ($status !== 200) {
-            throw new AppError(502, match ($status) {
+            throw $this->responseError(match ($status) {
                 401 => 'کلید یا رمز را بررسی کنید. کلید باید دسترسی خواندن داشته باشد.',
                 403 => 'فروشگاه اجازه مشاهده سفارش‌ها را نداد.',
                 404 => 'مسیر سفارش‌ها پیدا نشد. آدرس نصب ووکامرس را بررسی کنید.',
                 default => 'خطای فروشگاه. HTTP ' . $status,
-            });
+            }, $response, $values, $auth);
         }
         $orders = json_decode($response['body']);
-        if (!is_array($orders)) throw new AppError(502, 'پاسخ فروشگاه شامل فهرست سفارش‌ها نیست.');
-        $orders = array_map(static function ($order): array {
-            if (!isset($order->id)) throw new AppError(502, 'پاسخ فروشگاه شامل فهرست سفارش‌ها نیست.');
+        if (!is_array($orders)) throw $this->responseError('پاسخ فروشگاه شامل فهرست سفارش‌ها نیست.', $response, $values, $auth);
+        $orders = array_map(function ($order) use ($response, $values, $auth): array {
+            if (!isset($order->id)) throw $this->responseError('پاسخ فروشگاه شامل فهرست سفارش‌ها نیست.', $response, $values, $auth);
             $billing = $order->billing ?? null;
             $shipping = $order->shipping ?? null;
             $address = static function ($data): string {
