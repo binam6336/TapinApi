@@ -7,7 +7,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{{ $title }} | تاپین</title>
   <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-  <link rel="stylesheet" href="{{ asset('style.css') }}?v=7">
+  <link rel="stylesheet" href="{{ asset('style.css') }}?v=8">
   @stack('head')
 </head>
 @php($navigationAccess = \App\Http\Middleware\DashboardAccess::permissions(request()))
@@ -19,21 +19,30 @@
         <span>تاپین<span class="brand-caption">میز کار عملیات</span></span>
       </a>
       <nav class="section-nav" aria-label="بخش‌های داشبورد">
-        @foreach (['home' => ['home', 'خانه', 'خانه', null], 'postal' => ['postal', 'تست API تاپین', 'تست API', 'postal'], 'woocommerce' => ['woocommerce', 'بررسی ووکامرس', 'ووکامرس', 'view.woo'], 'financial' => ['financial.index', 'گزارش‌گیری مالی', 'گزارش مالی', 'view.financial'], 'wallet' => ['wallet.index', 'بررسی کسر کیف پول', 'کیف پول', 'wallet'], 'users' => ['users.index', 'کاربران', 'کاربران', 'users']] as $key => [$route, $label, $compactLabel, $permission])
-          @continue($permission !== null && !$navigationAccess?->allows($permission))
-          <a href="{{ $key === 'home' ? rtrim(route($route), '/') . '/' : route($route) }}" aria-label="{{ $label }}" @if($section === $key) aria-current="page" @endif>
-            @include('partials.icon', ['icon' => $key])
-            <span class="nav-label">{{ $label }}</span>
-            <span class="nav-short" aria-hidden="true">{{ $compactLabel }}</span>
-          </a>
+        <a href="{{ rtrim(route('home'), '/') . '/' }}" @if($section === 'home') aria-current="page" @endif>
+          @include('partials.icon', ['icon' => 'home']) خانه
+        </a>
+        @php($testerTools = in_array($section, ['postal', 'woocommerce'], true))
+        @foreach (config('dashboard.groups') as $group => [$category, $links])
+          @php($visible = array_filter($links, fn ($link) => $navigationAccess?->allows($link[2])))
+          @php($showTools = $testerTools && $group === 'settings')
+          @continue(!$visible && !$showTools)
+          <div class="navigation-category" role="group" aria-labelledby="nav-{{ $group }}">
+            <h2 class="category-title" id="nav-{{ $group }}" lang="en" dir="ltr">{{ $category }}</h2>
+            @foreach ($visible as [$route, $icon, $permission, $label])
+              <a href="{{ route($route) }}" @if($section === $icon) aria-current="page" @endif>
+                @include('partials.icon', ['icon' => $icon]) {{ $label }}
+              </a>
+            @endforeach
+            @if ($showTools)
+              <div class="sidebar-tools">
+                <button class="connection-index" id="connection-index" type="button">@include('partials.icon', ['icon' => 'connections'])لیست اتصال‌ها</button>
+                <button class="settings-entry" id="settings-entry" type="button" aria-haspopup="dialog">@include('partials.icon', ['icon' => 'settings'])تنظیمات درخواست</button>
+              </div>
+            @endif
+          </div>
         @endforeach
       </nav>
-      @if (in_array($section, ['postal', 'woocommerce'], true))
-        <div class="sidebar-tools">
-          <button class="connection-index" id="connection-index" type="button">@include('partials.icon', ['icon' => 'connections'])لیست اتصال‌ها</button>
-          <button class="settings-entry" id="settings-entry" type="button" aria-haspopup="dialog">@include('partials.icon', ['icon' => 'settings'])تنظیمات</button>
-        </div>
-      @endif
       @if (\App\Http\Middleware\DashboardAccess::password() !== '')
         <form class="logout" action="{{ route('logout') }}" method="post">
           @csrf
