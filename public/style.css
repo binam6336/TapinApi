@@ -92,8 +92,17 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 .hero-copy > p:not(.eyebrow), #service-description { color: var(--muted); font-size: clamp(12px, 1.25vw, 15px); }
 .eyebrow { color: var(--service-accent, var(--accent)); font-size: 12px; font-weight: 660; margin-block-end: 6px; }
 .hero-art { position: relative; display: grid; place-items: center; flex: 0 1 43%; min-width: 190px; height: 185px; direction: ltr; }
-.orbit { position: absolute; inset: 50% auto auto 50%; width: clamp(174px, 22vw, 285px); aspect-ratio: 1.85; border: 1px solid #e8ad6670; border-radius: 50%; transform: translate(-50%, -50%) rotate(-22deg); }
-.orbit-inner { transform: translate(-50%, -50%) rotate(31deg); border-style: dashed; opacity: .65; }
+.orbit {
+  --orbit-angle: -22deg;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: clamp(174px, 22vw, 285px);
+  aspect-ratio: 1.85;
+  border: 1px solid #e8ad6670;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(var(--orbit-angle));
+}
+.orbit-inner { --orbit-angle: 31deg; border-style: dashed; border-color: #e8ad6649; }
 .art-center, .art-node {
   display: grid; place-items: center; border: 1px solid #685542;
   box-shadow: 0 12px 26px #090a0d66; background: #29231e; color: var(--accent);
@@ -101,9 +110,25 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 .art-center { width: 92px; aspect-ratio: 1; border-radius: 27px; transform: rotate(-10deg); box-shadow: 0 14px 40px #20130c9c, inset 0 1px #e5b47b28; }
 .art-center img { width: 61px; transform: rotate(10deg); }
 .art-node { position: absolute; width: 39px; aspect-ratio: 1; border-radius: 12px; }
-.art-node-post { inset: 15% auto auto 11%; }
-.art-node-store { inset: 22% 10% auto auto; color: #d3b9f1; }
-.art-node-report { inset: auto auto 9% 29%; color: #9ce5c8; }
+.art-node-post { inset: 25% auto auto 0; --orbit-start: 42%; }
+.art-node-store { inset: 25% 0 auto auto; --orbit-start: 88%; color: #d3b9f1; }
+.art-node-report { inset: auto 30% 0 auto; --orbit-start: 92%; color: #9ce5c8; }
+@supports (offset-path: ellipse(50% 50%)) {
+  .art-node {
+    inset: 0 auto auto 0;
+    offset-path: ellipse(50% 50%);
+    offset-rotate: calc(-1 * var(--orbit-angle));
+    offset-distance: var(--orbit-start);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .orbit-outer .art-node { animation: hero-orbit 22s linear infinite; }
+    .orbit-inner .art-node { animation: hero-orbit 27s linear infinite reverse; }
+  }
+}
+@keyframes hero-orbit {
+  from { offset-distance: var(--orbit-start); }
+  to { offset-distance: calc(var(--orbit-start) + 100%); }
+}
 .hero-mark {
   display: grid; place-items: center; flex: 0 0 76px; aspect-ratio: 1;
   border-radius: 20px; color: var(--service-accent, var(--accent)); background: #201d1b;
@@ -341,9 +366,6 @@ dialog::backdrop { background: #070a10c2; backdrop-filter: blur(2px); }
   .art-center img { width: 34px; }
   .art-node { width: 22px; border-radius: 7px; }
   .art-node .ui-icon { width: 13px; height: 13px; }
-  .art-node-post { inset-inline-start: 2%; }
-  .art-node-store { inset-inline-end: 0; }
-  .art-node-report { inset-block-end: 6%; }
   .hero-mark { flex-basis: 55px; border-radius: 14px; }
   .hero-service-icon { --service-icon-size: 37px; }
   .split { grid-template-columns: minmax(0, 1fr); }

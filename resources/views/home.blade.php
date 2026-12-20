@@ -7,11 +7,14 @@
     <p>ابزارهای در دسترس حساب شما</p>
   </div>
   <div class="hero-art" aria-hidden="true">
-    <i class="orbit orbit-outer"></i><i class="orbit orbit-inner"></i>
+    <div class="orbit orbit-outer">
+      <span class="art-node art-node-post">@include('partials.icon', ['icon' => 'postal'])</span>
+      <span class="art-node art-node-report">@include('partials.icon', ['icon' => 'financial'])</span>
+    </div>
+    <div class="orbit orbit-inner">
+      <span class="art-node art-node-store">@include('partials.icon', ['icon' => 'woocommerce'])</span>
+    </div>
     <div class="art-center"><img src="{{ asset('favicon.svg') }}" alt=""></div>
-    <span class="art-node art-node-post">@include('partials.icon', ['icon' => 'postal'])</span>
-    <span class="art-node art-node-store">@include('partials.icon', ['icon' => 'woocommerce'])</span>
-    <span class="art-node art-node-report">@include('partials.icon', ['icon' => 'financial'])</span>
   </div>
 </header>
 <div class="home-cards" aria-label="ابزارها">
