@@ -412,7 +412,8 @@ function connectionPanel(service, onChange) {
       card.dataset.profileId = String(profile.id);
       if (index === 0) choice.setAttribute('aria-description', 'اتصال پیش‌فرض');
       label.append(node('span', config.title, 'profile-service'));
-      card.append(choice);
+      const face = node('div', '', 'profile-card-face');
+      card.append(face);
       const footer = node('div', '', 'profile-footer');
       const state = node('div', '', 'profile-state');
       if (selectedId === profile.id) state.append(node('span', 'انتخاب‌شده', 'profile-selected'));
@@ -420,7 +421,7 @@ function connectionPanel(service, onChange) {
       state.setAttribute('aria-hidden', 'true');
       const controls = node('div', '', 'profile-controls');
       footer.append(state, controls);
-      card.append(footer);
+      face.append(choice, footer);
       if (access.edit) {
         const edit = button('ویرایش', () => void editor.open(profile), 'profile-edit');
         edit.setAttribute('aria-label', 'ویرایش اتصال ' + profile.name);
