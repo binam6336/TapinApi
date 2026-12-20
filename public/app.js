@@ -3,7 +3,7 @@ const catalog = section !== 'postal' ? null
   : await fetch(new URL('./catalog.json', import.meta.url)).then(response => response.json());
 
 const services = {
-  mixin: { title: 'میکسین', description: 'سفارش‌های فروشگاه را دریافت، بررسی و ثبت کنید.', icon: 'M', color: '#91d9c4', fields: ['site', 'token'] },
+  mixin: { title: 'میکسین', description: 'سفارش‌های فروشگاه را دریافت، بررسی و ثبت کنید.', icon: 'M', color: 'var(--mixin-brand)', foreground: 'var(--mixin-foreground)', fields: ['site', 'token'] },
   woo: { title: 'ووکامرس', description: 'سطح دسترسی کلید فروشگاه را بررسی کنید و آخرین سفارش‌ها را ببینید.', icon: 'W', color: '#bda9ff', fields: ['site', 'key', 'secret'] },
   post: { title: 'پست', description: 'درخواست‌های فروشگاه، سفارش، رهگیری و چاپ را بررسی کنید.', graphic: 'post.svg', color: '#f2c879', fields: ['auth', 'shop_id', 'order_id', 'order_uuid', 'task_id'] },
   tipax: { title: 'تیپاکس', description: 'استعلام قیمت، سفارش‌ها و وضعیت مرسوله‌های تیپاکس را بررسی کنید.', graphic: 'tipax.svg', color: '#f5a99e', fields: ['auth', 'shop_id', 'order_uuid', 'hash'] },
@@ -1705,6 +1705,7 @@ function initializeTester() {
       else tab.removeAttribute('aria-current');
     }
     document.documentElement.style.setProperty('--service-accent', config.color);
+    document.documentElement.style.setProperty('--service-foreground', config.foreground ?? config.color);
     byId('service-title').textContent = config.title;
     byId('service-description').textContent = config.description;
     byId('hero-icon').replaceChildren(serviceIcon(config, 'hero-service-icon'));
@@ -1727,7 +1728,7 @@ function initializeTester() {
     const tab = button(config.title, () => { location.hash = service; });
     tab.dataset.service = service;
     const icon = serviceIcon(config, 'nav-icon');
-    icon.style.setProperty('--nav-color', config.color);
+    icon.style.setProperty('--nav-color', config.foreground ?? config.color);
     tab.prepend(icon);
     nav.append(tab);
   }

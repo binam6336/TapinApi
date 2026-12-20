@@ -25,6 +25,8 @@
   --text: #f0f2f5;
   --muted: #a7b0be;
   --accent: #f5bb68;
+  --mixin-brand: #4c5199;
+  --mixin-foreground: color-mix(in srgb, var(--mixin-brand) 44%, white);
   --accent-ink: #271807;
   --success: #8cdbb6;
   --error: #ffa9a2;
@@ -98,7 +100,7 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 .hero h1 { font-size: clamp(29px, 4.1vw, 48px); line-height: 1.48; margin-block: 0 7px; }
 .service-hero h1 { font-size: clamp(25px, 3.4vw, 39px); }
 .hero-copy > p:not(.eyebrow), #service-description { color: var(--muted); font-size: clamp(12px, 1.25vw, 15px); }
-.eyebrow { color: var(--service-accent, var(--accent)); font-size: 12px; font-weight: 660; margin-block-end: 6px; }
+.eyebrow { color: var(--service-foreground, var(--service-accent, var(--accent))); font-size: 12px; font-weight: 660; margin-block-end: 6px; }
 .hero-art { position: relative; display: grid; place-items: center; flex: 0 1 43%; min-width: 190px; height: 185px; direction: ltr; }
 .orbit {
   --orbit-angle: -22deg;
@@ -120,7 +122,7 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 .art-node { position: absolute; width: 39px; aspect-ratio: 1; border-radius: 12px; }
 .art-node-post { inset: 25% auto auto 0; --orbit-start: 42%; }
 .art-node-store { inset: 25% 0 auto auto; --orbit-start: 88%; color: #d3b9f1; }
-.art-node-mixin { inset: auto auto 25% 0; --orbit-start: 38%; color: #91d9c4; }
+.art-node-mixin { inset: auto auto 25% 0; --orbit-start: 38%; color: var(--mixin-foreground); background: var(--mixin-brand); }
 .art-node-report { inset: auto 30% 0 auto; --orbit-start: 92%; color: #9ce5c8; }
 @supports (offset-path: ellipse(50% 50%)) {
   .art-node {
@@ -140,7 +142,7 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 }
 .hero-mark {
   display: grid; place-items: center; flex: 0 0 76px; aspect-ratio: 1;
-  border-radius: 20px; color: var(--service-accent, var(--accent)); background: #201d1b;
+  border-radius: 20px; color: var(--service-foreground, var(--service-accent, var(--accent))); background: #201d1b;
   border: 1px solid color-mix(in srgb, currentColor 43%, #2d302f);
 }
 #hero-icon { font: 700 34px/1 monospace; }
@@ -157,14 +159,15 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 .home-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; margin-block-start: 20px; }
 .home-card { display: grid; align-content: space-between; gap: 19px; min-height: 166px; border-block-start: 2px solid color-mix(in srgb, var(--card-color) 67%, var(--border)); transition: background .16s, border-color .16s, transform .16s; }
 .home-card-postal { --card-color: #f5bb68; }
-.home-card-mixin { --card-color: #91d9c4; }
+.home-card-mixin { --card-color: var(--mixin-brand); --card-foreground: var(--mixin-foreground); }
+.home-card-mixin .home-icon { background: var(--mixin-brand); }
 .home-card-woocommerce { --card-color: #d3b9f1; }
 .home-card-financial { --card-color: #9ce5c8; }
 .home-card-wallet { --card-color: #f5bb68; }
 .home-card-settings { --card-color: #9bd6f3; }
-.home-card:hover { border-color: var(--card-color); box-shadow: var(--shadow-raised); }
+.home-card:hover { border-color: var(--card-foreground, var(--card-color)); box-shadow: var(--shadow-raised); }
 .card-top { display: flex; align-items: center; justify-content: space-between; }
-.home-icon, .card-arrow { display: grid; place-items: center; color: var(--card-color); }
+.home-icon, .card-arrow { display: grid; place-items: center; color: var(--card-foreground, var(--card-color)); }
 .home-icon { width: 46px; height: 46px; border-radius: 13px; box-shadow: var(--shadow-panel); background: color-mix(in srgb, var(--card-color) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--card-color) 28%, var(--border)); }
 .card-arrow { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); }
 .card-arrow .ui-icon { width: 15px; height: 15px; }
@@ -240,30 +243,32 @@ dialog::backdrop { background: #070a10c2; }
 .profile-card, .profile-new {
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 22px 22px 15px 15px;
 }
 .profile-card {
   --profile-accent: var(--service-accent, var(--accent));
+  --profile-edge: var(--border);
   position: relative;
   display: grid;
   grid-template-rows: 1fr auto;
-  background: var(--surface-layer);
+  border-color: var(--profile-edge);
+  background: radial-gradient(ellipse at 92% 5%, color-mix(in srgb, var(--profile-accent) 9%, transparent), transparent 60%), var(--surface-layer);
   box-shadow: var(--shadow-panel);
 }
 .profile-card:has(.profile-choice[aria-pressed="true"]) {
-  border-color: color-mix(in srgb, var(--profile-accent) 65%, var(--border));
-  background: linear-gradient(155deg, color-mix(in srgb, var(--profile-accent) 13%, var(--surface)), var(--panel) 72%);
+  --profile-edge: color-mix(in srgb, var(--profile-accent) 68%, var(--border));
+  background: radial-gradient(ellipse at 92% 5%, color-mix(in srgb, var(--profile-accent) 21%, transparent), transparent 72%), var(--surface-layer);
 }
 .profile-card:hover { box-shadow: var(--shadow-raised); }
 .profile-card .profile-choice {
   min-width: 0;
-  min-height: 74px;
+  min-height: 84px;
   justify-content: flex-start;
   align-items: center;
-  gap: 11px;
-  padding: 11px;
+  gap: 12px;
+  padding: 13px;
   border: 0;
-  border-radius: 13px 13px 0 0;
+  border-radius: 21px 21px 0 0;
   background: transparent;
   box-shadow: none;
   text-align: start;
@@ -274,11 +279,11 @@ dialog::backdrop { background: #070a10c2; }
 .profile-service { color: var(--muted); font-size: 11px; }
 .profile-choice-icon {
   display: grid;
-  flex: 0 0 40px;
-  height: 40px;
+  flex: 0 0 45px;
+  height: 45px;
   place-items: center;
-  border-radius: 11px;
-  color: var(--profile-accent, var(--accent));
+  border-radius: 15px 15px 15px 6px;
+  color: var(--service-foreground, var(--profile-accent, var(--accent)));
   border: 1px solid color-mix(in srgb, currentColor 32%, var(--border));
   background: color-mix(in srgb, currentColor 12%, var(--input));
   box-shadow: var(--shadow-panel);
@@ -290,6 +295,7 @@ dialog::backdrop { background: #070a10c2; }
   justify-content: flex-start;
   padding: 11px;
   border-style: dashed;
+  border-radius: 22px 22px 15px 15px;
   background: var(--input);
   box-shadow: var(--shadow-inset);
   text-align: start;
@@ -300,11 +306,31 @@ dialog::backdrop { background: #070a10c2; }
   justify-content: space-between;
   align-items: center;
   gap: 4px 8px;
-  min-height: 45px;
-  padding: 3px 7px;
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 13px 13px;
-  background: color-mix(in srgb, var(--input) 55%, transparent);
+  position: relative;
+  min-height: 49px;
+  padding: 5px 12px;
+  border-top: 1px dashed var(--profile-edge);
+  border-radius: 0 0 14px 14px;
+  background: color-mix(in srgb, var(--input) 67%, transparent);
+}
+.profile-footer::before, .profile-footer::after {
+  content: "";
+  position: absolute;
+  inset-block-start: -6px;
+  width: 11px;
+  aspect-ratio: 1;
+  background: var(--panel);
+  border: 1px solid var(--profile-edge);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.profile-footer::before {
+  inset-inline-start: -6px;
+  clip-path: inset(0 50% 0 0);
+}
+.profile-footer::after {
+  inset-inline-end: -6px;
+  clip-path: inset(0 0 0 50%);
 }
 .profile-state, .profile-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
 .profile-controls { margin-inline-start: auto; }
@@ -315,7 +341,7 @@ dialog::backdrop { background: #070a10c2; }
   color: var(--muted);
   font-size: 10px;
 }
-.profile-selected { color: var(--profile-accent); }
+.profile-selected { color: var(--service-foreground, var(--profile-accent)); }
 .profile-controls button {
   min-height: 36px;
   padding: 2px 7px;
@@ -500,6 +526,6 @@ dialog > .topline {
 .wallet-id { margin-block: 8px; overflow-wrap: anywhere; }
 .wallet-result pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.home-card-category { display: inline-block; font-size: 11px; color: var(--card-color); margin-block-end: 4px; }
+.home-card-category { display: inline-block; font-size: 11px; color: var(--card-foreground, var(--card-color)); margin-block-end: 4px; }
 .settings-content { display: grid; gap: 15px; margin-block-start: 20px; }
 .settings-content #settings-timeout { max-width: 12rem; }
