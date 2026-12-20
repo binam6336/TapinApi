@@ -268,11 +268,6 @@ dialog::backdrop { background: #070a10c2; }
   --profile-edge: color-mix(in srgb, var(--profile-accent) 72%, var(--border));
   --profile-base: color-mix(in srgb, var(--profile-accent) 25%, var(--background));
 }
-@media (hover: hover) {
-  .profile-card:hover {
-    box-shadow: 0 6px 0 #090b0e, 0 11px 16px #090b0e72;
-  }
-}
 .profile-card:has(.profile-choice:active:not(:disabled)) {
   box-shadow: 0 2px 0 #090b0e, 0 4px 8px #090b0e62;
 }
@@ -836,32 +831,37 @@ body:has(.mode-toggle input:checked) .profile-card { background: linear-gradient
 @media (prefers-reduced-motion: no-preference) {
   .home-hero .art-center { animation: hub-float 5s ease-in-out infinite; }
 }
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
   .home-card {
-    transform: translateY(var(--card-lift, 0px)) perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
-    transition: transform 230ms, box-shadow 300ms, border-color 300ms;
+    transform: translateY(var(--card-lift, 0px)) perspective(850px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform 230ms, box-shadow 230ms, border-color 230ms;
   }
-  .home-card-slot:hover { z-index: 1; }
-  .home-card-slot:hover .home-card {
+  .home-card-slot[data-pointer-tilt] { z-index: 1; }
+  .home-card-slot[data-pointer-tilt] .home-card {
     --card-lift: -5px;
-    border-color: color-mix(in srgb, var(--card-color) 58%, var(--border));
-    box-shadow: var(--edge-light), 0 5px #101925, 0 6px color-mix(in srgb, var(--card-color) 23%, #101925), 0 17px 26px #0007;
-  }
-  .profile-card { transition: box-shadow 190ms, border-color 190ms; }
-  .profile-card:not(.profile-dragging, .profile-drop-target):hover {
-    border-inline-end-color: color-mix(in srgb, var(--profile-accent) 48%, var(--border));
-    box-shadow: 0 6px #090b0e, 0 12px 19px #090b0e85;
-  }
-  .profile-card .profile-choice-icon { transition: transform 190ms, box-shadow 190ms; }
-  .profile-card:not(.profile-dragging, .profile-drop-target):hover .profile-choice-icon {
-    transform: translateY(-3px);
-    box-shadow: 0 6px #101720, 0 9px 13px #0007;
+    border-color: color-mix(in srgb, var(--card-color) 66%, var(--border));
+    box-shadow: var(--edge-light), 0 6px #101925, 0 7px color-mix(in srgb, var(--card-color) 35%, #101925), 0 19px 28px #0008;
   }
   .home-card .card-arrow { transition: transform 200ms; }
-  .home-card:hover .card-arrow { transform: translateX(-3px); }
-  :is(button.primary, a.button.primary):active:not(:disabled) {
-    translate: 0 2px;
-    box-shadow: var(--shadow-inset);
+  .home-card-slot[data-pointer-tilt] .card-arrow { transform: translateX(-3px); }
+  .profile-card { transition: box-shadow 190ms, border-color 190ms; }
+  .profile-card :is(.profile-choice-icon, .profile-label) { transition: transform 190ms; }
+}
+@media (any-hover: hover) {
+  .profile-card:not(.profile-dragging, .profile-drop-target):hover {
+    border-color: color-mix(in srgb, var(--profile-accent) 67%, var(--border));
+    box-shadow: 0 7px #090b0e, 0 13px 20px #090b0e90;
+  }
+  .profile-card:not(.profile-dragging, .profile-drop-target) .profile-choice:hover:not(:disabled, :active) {
+    background: color-mix(in srgb, var(--profile-accent) 9%, var(--surface));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .profile-card:not(.profile-dragging, .profile-drop-target) .profile-choice:hover:not(:disabled, :active)
+      :is(.profile-choice-icon, .profile-label) { transform: translateY(-4px); }
+    :is(button.primary, a.button.primary):active:not(:disabled) {
+      translate: 0 2px;
+      box-shadow: var(--shadow-inset);
+    }
   }
 }
 @media (max-width: 610px) {
