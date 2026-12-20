@@ -743,3 +743,112 @@ body:has(.mode-toggle input:checked) {
 }
 body:has(.mode-toggle input:checked) :is(.hero, .home-card) { background: linear-gradient(145deg, #384657, #263544); }
 body:has(.mode-toggle input:checked) .profile-card { background: linear-gradient(145deg, #394a5c, #263747); }
+
+/* Motion and physical depth use the same distances as the demo. */
+.home-hero {
+  --hub-rise: -25px;
+  --hub-float: -31px;
+}
+.home-hero .hub-platform {
+  transform: translateY(36px) rotateX(58deg) rotateZ(-34deg);
+  border-color: #68748675;
+  background: linear-gradient(150deg, #343d4a, #252d3b 65%, #1c2532);
+  box-shadow: 0 8px #17202d, 0 9px #475266, 0 15px #101824, 0 25px 24px #0007;
+}
+.home-hero .hub-platform::before { border: 1px solid #8794ab2e; }
+.home-hero .art-center {
+  transform: translateY(var(--hub-rise)) rotate(-8deg);
+  border-color: #bd925b9e;
+  background: linear-gradient(145deg, #3c332a, #252b35 68%);
+  box-shadow: var(--edge-light), 0 7px #202634, 0 8px #8c6b46, 0 16px 21px #0008;
+}
+.home-hero .orbit-outer {
+  width: clamp(100px, 24vw, 325px);
+  border-color: #e7b67842;
+}
+.home-hero .orbit-inner {
+  width: clamp(93px, 21vw, 290px);
+  border-color: #b7c8e137;
+  border-style: solid;
+}
+.home-hero .art-node {
+  width: 43px;
+  border-radius: 13px;
+  border-color: color-mix(in srgb, currentColor 32%, #313c4b);
+  background: linear-gradient(145deg, color-mix(in srgb, currentColor 12%, #263141), #192331);
+}
+.home-hero .art-node-mixin {
+  background: linear-gradient(145deg, var(--mixin-brand), #262e54);
+}
+.hero-mark { position: relative; }
+.hero-mark::before,
+.hero-mark::after {
+  content: "";
+  position: absolute;
+  inset: -23% -38%;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  border-radius: 50%;
+  transform: perspective(700px) rotateX(56deg) rotateZ(-27deg);
+  pointer-events: none;
+}
+.hero-mark::after {
+  inset: -17% -30%;
+  transform: perspective(700px) rotateX(52deg) rotateZ(52deg);
+  opacity: .48;
+}
+.home-card {
+  isolation: auto;
+  transform-style: preserve-3d;
+  box-shadow: var(--edge-light), 0 4px #0b111c, 0 5px color-mix(in srgb, var(--card-color) 13%, #0a1421), 0 13px 22px #0005;
+}
+.home-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 20px auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--card-color), transparent);
+  opacity: .35;
+  pointer-events: none;
+}
+.home-card .home-icon {
+  transform: translateZ(23px) rotate(-5deg);
+  box-shadow: var(--edge-light), 0 5px color-mix(in srgb, var(--card-color) 14%, #12202e), 0 11px 16px #0006;
+}
+.home-card-wide .home-icon {
+  transform: translateZ(27px) rotate(-7deg);
+  box-shadow: var(--edge-light), 0 7px color-mix(in srgb, var(--card-color) 20%, #12202e), 0 17px 24px #0007;
+}
+.home-card .home-icon::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #ffffff0f;
+  border-radius: inherit;
+}
+@keyframes hub-float {
+  0%, 100% { transform: translateY(var(--hub-rise)) rotate(-8deg); }
+  50% { transform: translateY(var(--hub-float)) rotate(-5deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-hero .art-center { animation: hub-float 5s ease-in-out infinite; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .home-card {
+    transform: translateY(var(--card-lift, 0px)) perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform 230ms, box-shadow 300ms, border-color 300ms;
+  }
+  .home-card:hover { --card-lift: -5px; z-index: 1; box-shadow: var(--shadow-raised); }
+  .home-card .card-arrow { transition: transform 200ms; }
+  .home-card:hover .card-arrow { transform: translateX(-3px); }
+  :is(button.primary, a.button.primary):active:not(:disabled) {
+    translate: 0 2px;
+    box-shadow: var(--shadow-inset);
+  }
+}
+@media (max-width: 610px) {
+  .home-hero { --hub-rise: -9px; --hub-float: -13px; }
+  .home-hero .hub-platform { transform: translateY(17px) rotateX(58deg) rotateZ(-34deg); }
+  .home-hero .orbit-outer { width: 100px; }
+  .home-hero .orbit-inner { width: 93px; }
+  .home-hero .art-node { width: 22px; border-radius: 7px; }
+}

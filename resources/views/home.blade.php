@@ -1,4 +1,7 @@
 @extends('layouts.dashboard', ['section' => 'home', 'title' => 'داشبورد'])
+@push('head')
+<script src="{{ asset('dashboard-motion.js') }}?v=1" defer></script>
+@endpush
 @section('content')
 @php
   $homeAccess = \App\Http\Middleware\DashboardAccess::permissions(request());
