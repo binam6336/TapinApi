@@ -22,6 +22,9 @@
   --surface: #20262f;
   --input: #12161c;
   --border: #343c47;
+  --control-surface: #303b4b;
+  --control-hover: #3b485b;
+  --control-border: #8391a6;
   --text: #f0f2f5;
   --muted: #a7b0be;
   --accent: #f5bb68;
@@ -147,8 +150,8 @@ main { min-width: 0; width: min(100%, 1480px); margin-inline: auto; padding: cla
 }
 #hero-icon { font: 700 34px/1 monospace; }
 .service-nav { display: flex; gap: 6px; margin-block: 18px 0; padding: 5px; width: fit-content; max-width: 100%; background: var(--input); border: 1px solid var(--border); border-radius: 13px; }
-.service-nav button { gap: 8px; min-height: 40px; border-color: transparent; background: transparent; color: var(--muted); }
-.service-nav button[aria-current="page"] { background: var(--surface); border-color: var(--border); color: var(--text); }
+.service-nav button { gap: 8px; min-height: 40px; color: var(--text); }
+.service-nav button[aria-current="page"] { background: #423320; border-color: var(--accent); color: #ffdaaa; }
 .nav-icon { display: grid; place-items: center; width: 23px; color: var(--nav-color); font: 700 17px monospace; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; margin-top: 20px; }
 .panel { background: var(--surface-layer); box-shadow: var(--shadow-panel); border: 1px solid var(--border); padding: clamp(16px, 2.4vw, 25px); border-radius: var(--radius); min-width: 0; }
@@ -184,13 +187,20 @@ input:not([type="checkbox"]), select { min-height: 43px; }
 input[dir="ltr"], textarea, pre, code { font-family: ui-monospace, monospace; }
 button, a.button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 13px; min-height: 43px;
-  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+  background: var(--control-surface); color: var(--text); border: 1px solid var(--control-border); border-radius: 10px;
 }
-button:hover:not(:disabled), a.button:hover { border-color: var(--accent); }
+button:hover:not(:disabled), a.button:hover {
+  background-color: var(--control-hover);
+  border-color: var(--accent);
+}
 button.primary, a.button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 720; }
 button.primary:hover:not(:disabled), a.button.primary:hover { background: #ffd092; }
-button.secondary, a.button.secondary { background: transparent; }
 button.danger, .danger { color: var(--error); }
+button.danger, a.button.danger { background: #3a2932; border-color: #b07780; }
+button.danger:hover:not(:disabled), a.button.danger:hover {
+  background: #4a303c;
+  border-color: var(--error);
+}
 .actions, .topline, .endpoint-title { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
 .actions { margin-top: 14px; }
 .topline { justify-content: space-between; }
@@ -280,6 +290,7 @@ dialog::backdrop { background: #070a10c2; }
   text-align: start;
 }
 .profile-card .profile-choice[aria-pressed="true"] { border-inline-start: 3px solid var(--profile-edge); }
+.profile-card .profile-choice:hover:not(:disabled, :active) { background: var(--panel); }
 .profile-card .profile-choice:active:not(:disabled) { background: var(--sidebar); }
 .profile-label { display: grid; min-width: 0; gap: 1px; overflow-wrap: anywhere; }
 .profile-name { font-weight: 720; line-height: 1.55; }
@@ -302,7 +313,7 @@ dialog::backdrop { background: #070a10c2; }
   min-height: 100px;
   justify-content: flex-start;
   padding: 12px;
-  border: 1px dashed var(--border);
+  border: 1px dashed var(--control-border);
   border-radius: 17px;
   background: var(--input);
   box-shadow: var(--shadow-inset);
