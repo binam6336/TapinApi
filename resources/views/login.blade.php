@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#11151a">
   <title>ورود | داشبورد تاپین</title>
   <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-  <link rel="stylesheet" href="{{ asset('style.css') }}?v=2">
+  <link rel="stylesheet" href="{{ asset('style.css') }}?v=3">
 </head>
 <body class="login-page">
   <main class="login-card panel">

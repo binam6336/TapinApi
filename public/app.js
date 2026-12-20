@@ -398,34 +398,40 @@ function connectionPanel(service, onChange) {
         else select(profile.id);
       }, 'profile-choice');
       const icon = serviceIcon(profile.id == null ? { icon: '+' } : config, 'profile-choice-icon');
-      const label = node('span', profile.name);
+      const label = node('span', '', 'profile-label');
+      label.append(node('bdi', profile.name, 'profile-name'));
       choice.append(icon, label);
       choice.setAttribute('aria-pressed', String(selectedId === profile.id));
       if (profile.id == null) {
+        choice.classList.add('profile-new');
         choice.setAttribute('aria-haspopup', 'dialog');
         return choice;
       }
 
       const card = node('div', '', 'profile-card');
       card.dataset.profileId = String(profile.id);
-      if (index === 0) {
-        const badge = node('small', 'پیش‌فرض', 'profile-default');
-        badge.setAttribute('aria-hidden', 'true');
-        label.append(badge);
-        choice.setAttribute('aria-description', 'اتصال پیش‌فرض');
-      }
+      if (index === 0) choice.setAttribute('aria-description', 'اتصال پیش‌فرض');
+      label.append(node('span', config.title, 'profile-service'));
       card.append(choice);
+      const footer = node('div', '', 'profile-footer');
+      const state = node('div', '', 'profile-state');
+      if (selectedId === profile.id) state.append(node('span', 'انتخاب‌شده', 'profile-selected'));
+      if (index === 0) state.append(node('span', 'پیش‌فرض', 'profile-default'));
+      state.setAttribute('aria-hidden', 'true');
+      const controls = node('div', '', 'profile-controls');
+      footer.append(state, controls);
+      card.append(footer);
       if (access.edit) {
         const edit = button('ویرایش', () => void editor.open(profile), 'profile-edit');
         edit.setAttribute('aria-label', 'ویرایش اتصال ' + profile.name);
         edit.setAttribute('aria-haspopup', 'dialog');
-        card.append(edit);
+        controls.append(edit);
       } else if (access.delete) {
         const remove = button('حذف', () => {
           if (window.confirm('این اتصال از دیتابیس حذف شود؟')) void busy(() => removeProfile(profile.id));
         }, 'danger profile-edit');
         remove.setAttribute('aria-label', 'حذف اتصال ' + profile.name);
-        card.append(remove);
+        controls.append(remove);
       }
       if (access.edit && profiles.length > 1) {
         const handle = node('button', '⠿', 'profile-grip');
@@ -433,7 +439,7 @@ function connectionPanel(service, onChange) {
         handle.setAttribute('aria-label', 'جابه‌جایی ' + profile.name);
         handle.setAttribute('aria-description', 'برای تغییر ترتیب بکشید یا از کلیدهای جهت استفاده کنید.');
         handle.title = 'برای جابه‌جایی بکشید';
-        card.append(handle);
+        controls.append(handle);
         sortable(card, handle, profile.id);
       }
       return card;

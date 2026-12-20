@@ -13,6 +13,7 @@
     </div>
     <div class="orbit orbit-inner">
       <span class="art-node art-node-store">@include('partials.icon', ['icon' => 'woocommerce'])</span>
+      <span class="art-node art-node-mixin">@include('partials.icon', ['icon' => 'mixin'])</span>
     </div>
     <div class="art-center"><img src="{{ asset('favicon.svg') }}" alt=""></div>
   </div>
