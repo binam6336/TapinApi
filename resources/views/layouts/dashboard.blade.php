@@ -7,7 +7,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{{ $title }} | تاپین</title>
   <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-  <link rel="stylesheet" href="{{ asset('style.css') }}?v=15">
+  <link rel="stylesheet" href="{{ asset('style.css') }}?v=16">
   @stack('head')
 </head>
 @php($navigationAccess = \App\Http\Middleware\DashboardAccess::permissions(request()))
@@ -43,6 +43,15 @@
       @endif
     </aside>
     <main>
+      <nav class="topbar" aria-label="مسیر صفحه">
+        <a href="{{ route('home') }}">تاپین</a>
+        <span aria-hidden="true">‹</span>
+        <strong aria-current="page">{{ $title }}</strong>
+        <label class="mode-toggle" title="روشنایی بیشتر">
+          <input type="checkbox" aria-label="روشنایی بیشتر">
+          <span aria-hidden="true">☼</span>
+        </label>
+      </nav>
       @yield('content')
     </main>
   </div>

@@ -1,12 +1,24 @@
 @extends('layouts.dashboard', ['section' => 'home', 'title' => 'داشبورد'])
 @section('content')
-@php($homeAccess = \App\Http\Middleware\DashboardAccess::permissions(request()))
+@php
+  $homeAccess = \App\Http\Middleware\DashboardAccess::permissions(request());
+  $tools = [];
+  foreach (config('dashboard.groups') as [$category, $links]) {
+    foreach ($links as $link) {
+      if ($homeAccess->allows($link[2])) $tools[] = [$category, ...$link];
+    }
+  }
+@endphp
 <header class="hero home-hero">
   <div class="hero-copy">
     <h1>داشبورد تاپین</h1>
     <p>ابزارهای در دسترس حساب شما</p>
+    @if($homeAccess->allows('postal'))
+      <a class="button primary hero-action" href="{{ route('postal') }}">ورود به ابزار تست API @include('partials.icon', ['icon' => 'arrow'])</a>
+    @endif
   </div>
   <div class="hero-art" aria-hidden="true">
+    <div class="hub-platform"></div>
     <div class="orbit orbit-outer">
       <span class="art-node art-node-post">@include('partials.icon', ['icon' => 'postal'])</span>
       <span class="art-node art-node-report">@include('partials.icon', ['icon' => 'financial'])</span>
@@ -18,25 +30,35 @@
     <div class="art-center"><img src="{{ asset('favicon.svg') }}" alt=""></div>
   </div>
 </header>
-<div class="home-cards" aria-label="ابزارها">
-  @foreach (config('dashboard.groups') as [$category, $links])
-    @foreach ($links as [$route, $icon, $permission, $label, $description])
-      @continue(!$homeAccess->allows($permission))
-      <a class="panel home-card home-card-{{ $icon }}" href="{{ route($route) }}">
-        <div class="card-top">
+@if($tools)
+  <div class="tool-heading">
+    <h2 id="tool-heading">ابزارهای عملیات</h2>
+    <span>{{ strtr((string) count($tools), ['0'=>'۰','1'=>'۱','2'=>'۲','3'=>'۳','4'=>'۴','5'=>'۵','6'=>'۶','7'=>'۷','8'=>'۸','9'=>'۹']) }} ابزار</span>
+  </div>
+  <div class="home-cards" aria-labelledby="tool-heading">
+    @foreach ($tools as [$category, $route, $icon, $permission, $label, $description])
+      @php($wide = in_array($icon, ['postal', 'woocommerce'], true))
+      <a class="panel home-card home-card-{{ $icon }}{{ $wide ? ' home-card-wide' : '' }}" href="{{ route($route) }}">
+        @if($wide)
           <span class="home-icon">@include('partials.icon', ['icon' => $icon])</span>
-          <span class="card-arrow">@include('partials.icon', ['icon' => 'arrow'])</span>
-        </div>
-        <div>
+        @else
+          <div class="card-top">
+            <span class="home-icon">@include('partials.icon', ['icon' => $icon])</span>
+            <span class="card-arrow">@include('partials.icon', ['icon' => 'arrow'])</span>
+          </div>
+        @endif
+        <div class="home-card-copy">
           <span class="home-card-category" lang="en" dir="ltr">{{ $category }}</span>
-          <h2>{{ $label }}</h2>
+          <h3>{{ $label }}</h3>
           <p>{{ $description }}</p>
         </div>
+        @if($wide)
+          <span class="card-arrow">@include('partials.icon', ['icon' => 'arrow'])</span>
+        @endif
       </a>
     @endforeach
-  @endforeach
-</div>
-@if(!$homeAccess->allows('postal') && !$homeAccess->allows('view.woo') && !$homeAccess->allows('view.mixin') && !$homeAccess->allows('view.financial') && !$homeAccess->allows('wallet') && !$homeAccess->allows('settings'))
-  <p class="panel muted">برای این حساب هنوز دسترسی‌ای تعریف نشده است.</p>
+  </div>
+@else
+  <p class="panel muted home-empty">برای این حساب هنوز دسترسی‌ای تعریف نشده است.</p>
 @endif
 @endsection

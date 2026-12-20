@@ -13,9 +13,10 @@ require_once resource_path('views/financial/format.php');
   <div class="hero-copy"><p class="eyebrow">گزارش‌گیری مالی</p><h1>مغایرت‌گیری کیف پول تاپین</h1></div>
   <div class="hero-mark" aria-hidden="true">@include('partials.icon', ['icon' => 'financial'])</div>
 </header>
-<div class="financial">
+<div class="financial workspace">
   <form method="post" action="<?= e(route('financial.index')) ?>" enctype="multipart/form-data" class="panel" id="reconciliation-form" data-upload="<?= e(route('financial.upload')) ?>" data-process="<?= e(route('financial.process')) ?>">
     <?= csrf_field() ?>
+    <h2>فایل‌های گزارش</h2>
     <div class="grid uploads">
       <label>گزارش سفارشات<input name="orders" type="file" accept=".xls,.xlsx" required></label>
       <label>گزارش شارژ پنل<input name="charges" type="file" accept=".xls,.xlsx" required></label>
@@ -34,6 +35,10 @@ require_once resource_path('views/financial/format.php');
     <p id="upload-error" class="alert" role="alert" hidden></p>
   </form>
 
+  <section class="panel financial-empty">
+    <h2>نتیجهٔ محاسبه</h2>
+    <p class="muted">فایل‌های گزارش را انتخاب و محاسبه را شروع کنید.</p>
+  </section>
   <div id="reconciliation-result">
   <?php if ($error !== null): ?><p role="alert" class="alert"><?= h($error) ?></p><?php endif; ?>
   <?php if ($result !== null):

@@ -11,6 +11,7 @@
   <div class="hero-mark" aria-hidden="true">@include('partials.icon', ['icon'=>'wallet'])</div>
 </header>
 
+<div class="workspace wallet-workspace">
 <form id="wallet-form" class="panel wallet-form" data-run="{{ route('wallet.run') }}">
   <div class="topline">
     <h2>ثبت سفارش پست</h2>
@@ -31,6 +32,11 @@
   <p class="status" id="wallet-status" role="status"></p>
 </form>
 
+<div class="wallet-output">
+<section class="panel wallet-empty">
+  <h2>نتیجهٔ بررسی</h2>
+  <p class="muted">نتیجه پس از ثبت سفارش و دریافت موجودی نمایش داده می‌شود.</p>
+</section>
 <section id="wallet-credit-failure" class="panel wallet-result" aria-labelledby="wallet-credit-title" hidden>
   <div class="topline"><h2 id="wallet-credit-title"></h2><span class="badge" id="wallet-credit-http" dir="ltr" hidden></span></div>
   <pre id="wallet-credit-response" dir="ltr" tabindex="0"></pre>
@@ -51,4 +57,6 @@
     <pre id="wallet-response" dir="ltr" tabindex="0"></pre>
   </section>
 </section>
+</div>
+</div>
 @endsection
