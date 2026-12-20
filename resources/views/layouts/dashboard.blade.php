@@ -7,7 +7,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{{ $title }} | تاپین</title>
   <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-  <link rel="stylesheet" href="{{ asset('style.css') }}?v=17">
+  <link rel="stylesheet" href="{{ asset('style.css') }}?v=18">
   @stack('head')
 </head>
 @php($navigationAccess = \App\Http\Middleware\DashboardAccess::permissions(request()))

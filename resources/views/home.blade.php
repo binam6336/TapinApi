@@ -1,6 +1,6 @@
 @extends('layouts.dashboard', ['section' => 'home', 'title' => 'داشبورد'])
 @push('head')
-<script src="{{ asset('dashboard-motion.js') }}?v=1" defer></script>
+<script src="{{ asset('dashboard-motion.js') }}?v=2" defer></script>
 @endpush
 @section('content')
 @php
@@ -41,24 +41,26 @@
   <div class="home-cards" aria-labelledby="tool-heading">
     @foreach ($tools as [$category, $route, $icon, $permission, $label, $description])
       @php($wide = in_array($icon, ['postal', 'woocommerce'], true))
-      <a class="panel home-card home-card-{{ $icon }}{{ $wide ? ' home-card-wide' : '' }}" href="{{ route($route) }}">
-        @if($wide)
-          <span class="home-icon">@include('partials.icon', ['icon' => $icon])</span>
-        @else
-          <div class="card-top">
+      <div class="home-card-slot{{ $wide ? ' home-card-slot-wide' : '' }}">
+        <a class="panel home-card home-card-{{ $icon }}{{ $wide ? ' home-card-wide' : '' }}" href="{{ route($route) }}">
+          @if($wide)
             <span class="home-icon">@include('partials.icon', ['icon' => $icon])</span>
-            <span class="card-arrow">@include('partials.icon', ['icon' => 'arrow'])</span>
+          @else
+            <div class="card-top">
+              <span class="home-icon">@include('partials.icon', ['icon' => $icon])</span>
+              <span class="card-arrow">@include('partials.icon', ['icon' => 'arrow'])</span>
+            </div>
+          @endif
+          <div class="home-card-copy">
+            <span class="home-card-category" lang="en" dir="ltr">{{ $category }}</span>
+            <h3>{{ $label }}</h3>
+            <p>{{ $description }}</p>
           </div>
-        @endif
-        <div class="home-card-copy">
-          <span class="home-card-category" lang="en" dir="ltr">{{ $category }}</span>
-          <h3>{{ $label }}</h3>
-          <p>{{ $description }}</p>
-        </div>
-        @if($wide)
-          <span class="card-arrow">@include('partials.icon', ['icon' => 'arrow'])</span>
-        @endif
-      </a>
+          @if($wide)
+            <span class="card-arrow">@include('partials.icon', ['icon' => 'arrow'])</span>
+          @endif
+        </a>
+      </div>
     @endforeach
   </div>
 @else
