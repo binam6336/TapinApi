@@ -8,6 +8,9 @@ return [
         'woo' => ['WooCommerce', [
             ['woocommerce', 'woocommerce', 'view.woo', 'بررسی ووکامرس', 'بررسی اتصال فروشگاه و مدیریت سفارش‌ها'],
         ]],
+        'mixin' => ['Mixin', [
+            ['mixin', 'mixin', 'view.mixin', 'بررسی میکسین', 'دریافت سفارش‌ها، ثبت سفارش و خروجی اکسل'],
+        ]],
         'financial' => ['Financial', [
             ['financial.index', 'financial', 'view.financial', 'گزارش‌گیری مالی', 'مغایرت‌گیری کیف پول و دریافت گزارش Excel'],
             ['wallet.index', 'wallet', 'wallet', 'بررسی کسر کیف پول', 'مقایسهٔ شارژ فروشگاه قبل و بعد از ثبت سفارش پست'],

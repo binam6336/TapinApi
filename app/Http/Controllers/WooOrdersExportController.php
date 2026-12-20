@@ -17,8 +17,9 @@ final class WooOrdersExportController
     public function __invoke(Request $request): StreamedResponse
     {
         abort_if(strlen($request->getContent()) > 4 * 1024 * 1024, 413, 'حجم اطلاعات سفارش‌ها بیش از حد مجاز است.');
+        $mixin = $request->routeIs('mixin.export');
         $request->validate([
-            'orders' => ['required','array','list','max:100'],
+            'orders' => ['required','array','list','max:' . ($mixin ? 10000 : 100)],
             'orders.*' => ['required','array'],
             'orders.*.items' => ['sometimes','array','list'],
             'orders.*.items.*' => ['required','array'],
@@ -33,8 +34,10 @@ final class WooOrdersExportController
             'name'=>'نام مشتری', 'email'=>'ایمیل', 'phone'=>'تلفن', 'billing_address'=>'آدرس صورتحساب',
             'shipping_name'=>'نام گیرنده', 'shipping_address'=>'آدرس ارسال', 'shipping_method'=>'روش ارسال',
             'customer_note'=>'یادداشت مشتری', 'currency'=>'واحد پول', 'total'=>'مبلغ کل',
+            'payment_status'=>'وضعیت پرداخت', 'tracking_code'=>'کد رهگیری',
             'discount_total'=>'تخفیف', 'shipping_total'=>'هزینه ارسال', 'total_tax'=>'مالیات',
         ];
+        if (!$mixin) unset($orderColumns['payment_status'], $orderColumns['tracking_code']);
         $itemColumns = [
             'order'=>'شماره سفارش', 'name'=>'نام محصول', 'sku'=>'کد محصول', 'product_id'=>'شناسه محصول',
             'variation_id'=>'شناسه تنوع', 'quantity'=>'تعداد', 'subtotal'=>'مبلغ پیش از تخفیف',
@@ -56,7 +59,7 @@ final class WooOrdersExportController
             } finally {
                 $book->disconnectWorksheets();
             }
-        }, 'woocommerce-orders.xlsx', ['Content-Type'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+        }, $mixin ? 'mixin-orders.xlsx' : 'woocommerce-orders.xlsx', ['Content-Type'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     private function table(Worksheet $sheet, string $title, string $tableName, array $columns, iterable $rows): void

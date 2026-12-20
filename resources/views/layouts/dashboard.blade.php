@@ -7,11 +7,11 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{{ $title }} | تاپین</title>
   <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-  <link rel="stylesheet" href="{{ asset('style.css') }}?v=9">
+  <link rel="stylesheet" href="{{ asset('style.css') }}?v=10">
   @stack('head')
 </head>
 @php($navigationAccess = \App\Http\Middleware\DashboardAccess::permissions(request()))
-<body data-section="{{ $section }}" data-postal="{{ route('postal') }}" data-woocommerce="{{ route('woocommerce') }}">
+<body data-section="{{ $section }}" data-postal="{{ route('postal') }}" data-woocommerce="{{ route('woocommerce') }}" data-mixin="{{ route('mixin') }}">
   <div class="shell">
     <aside class="sidebar">
       <a class="brand" href="{{ rtrim(route('home'), '/') . '/' }}" aria-label="داشبورد تاپین">

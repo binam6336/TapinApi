@@ -14,6 +14,7 @@ final class TapinApi
         'tipax' => ['auth', 'shop_id', 'order_uuid', 'hash'],
         'rail' => ['auth', 'shop_id', 'order_uuid', 'hash'],
         'woo' => ['site', 'key', 'secret'],
+        'mixin' => ['site', 'token'],
     ];
 
     public function __construct(
@@ -22,13 +23,14 @@ final class TapinApi
         private ApiInput $input,
         private ShippingService $shipping,
         private WooCommerceService $woo,
+        private MixinService $mixin,
     ) {}
 
     public function api(Request $request, string $method, string $service, string $action): mixed {
         DashboardAccess::requirePermission($request, "view.$service");
         $key = CredentialCipher::configuredKey();
         if ($action === 'drafts') {
-            if ($service === 'woo') throw new AppError(404, 'مسیر پیدا نشد.');
+            if (in_array($service, ['woo', 'mixin'], true)) throw new AppError(404, 'مسیر پیدا نشد.');
             $input = $method === 'GET' ? (object) ['operation' => 'load'] : $this->input->read($request);
             if (($input->operation ?? 'save') !== 'load') {
                 DashboardAccess::requirePermission($request, "connection.$service.edit");
@@ -42,7 +44,8 @@ final class TapinApi
         $wooReads = ['order-options', 'order-products', 'order-variations'];
         $wooWrites = ['create-orders', 'create-status'];
         $wooOnly = array_merge(['details'], $wooReads, $wooWrites);
-        if (in_array($action, $wooOnly, true) && $service !== 'woo') throw new AppError(404, 'مسیر پیدا نشد.');
+        if ($service !== 'woo' && !($service === 'mixin' && $action === 'create-orders') && in_array($action, $wooOnly, true)) throw new AppError(404, 'مسیر پیدا نشد.');
+        if ($action === 'order-detail' && $service !== 'mixin') throw new AppError(404, 'مسیر پیدا نشد.');
         $input = $this->input->read($request);
         $permission = match ($action) {
             'profile-order', 'profile-details' => "connection.$service.edit",
@@ -70,7 +73,7 @@ final class TapinApi
             $previous = $row['data'];
             $values = $this->cipher->unseal($previous, $key);
             if ($action === 'profile-details') {
-                $visibleFields = array_diff(self::FIELDS[$service], ['auth', 'key', 'secret', 'hash']);
+                $visibleFields = array_diff(self::FIELDS[$service], ['auth', 'key', 'secret', 'hash', 'token']);
                 return ['name' => $row['name'], 'values' => (object) array_intersect_key($values, array_flip($visibleFields))];
             }
         }
@@ -90,6 +93,7 @@ final class TapinApi
                 throw new AppError(400, 'نام اتصال باید بین ۱ تا ۸۰ کاراکتر باشد.');
             }
             if ($service === 'woo') $values['site'] = $this->woo->wooCredentials($values);
+            if ($service === 'mixin') $values['site'] = $this->mixin->credentials($values);
             $data = $this->cipher->seal($values, $key);
             try {
                 if ($id !== null) {
@@ -110,6 +114,7 @@ final class TapinApi
         if (!is_int($timeout) || $timeout < 1 || $timeout > 60) {
             throw new AppError(400, 'زمان انتظار باید یک عدد صحیح بین ۱ و ۶۰ ثانیه باشد.');
         }
+        if ($service === 'mixin') return $this->mixin->orders($values, $input, $action, $timeout);
         if (in_array($action, $wooReads, true) || in_array($action, $wooWrites, true)) {
             return $this->woo->wooOrderAction($values, $input, $action, $timeout);
         }

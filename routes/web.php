@@ -19,12 +19,14 @@ Route::middleware(ResponseHeaders::class)->group(function (): void {
         Route::view('/settings', 'settings', ['section' => 'settings'])->middleware(DashboardAccess::class.':settings')->name('settings');
         Route::view('/postal', 'tester', ['section' => 'postal'])->middleware(DashboardAccess::class.':postal')->name('postal');
         Route::view('/woocommerce', 'tester', ['section' => 'woocommerce'])->middleware(DashboardAccess::class.':view.woo')->name('woocommerce');
+        Route::view('/mixin', 'tester', ['section' => 'mixin'])->middleware(DashboardAccess::class.':view.mixin')->name('mixin');
+        Route::post('/mixin/export', WooOrdersExportController::class)->middleware(DashboardAccess::class.':view.mixin')->name('mixin.export');
         Route::post('/woocommerce/export', WooOrdersExportController::class)->middleware(DashboardAccess::class.':view.woo')->name('woocommerce.export');
         Route::match(['GET', 'POST'], '/api/{service}/{action}', TapinController::class)
-            ->whereIn('service', ['post', 'tipax', 'rail', 'woo'])
+            ->whereIn('service', ['post', 'tipax', 'rail', 'woo', 'mixin'])
             ->whereIn('action', [
                 'profiles', 'profile-details', 'profile-order', 'remove', 'run', 'details', 'drafts',
-                'order-options', 'order-products', 'order-variations', 'create-orders', 'create-status',
+                'order-options', 'order-products', 'order-variations', 'create-orders', 'create-status', 'order-detail',
             ]);
         Route::prefix('users')->name('users.')->controller(DashboardUsersController::class)->group(function (): void {
             Route::get('/', 'index')->middleware(DashboardAccess::class.':users')->name('index');

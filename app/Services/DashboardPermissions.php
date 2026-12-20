@@ -6,7 +6,7 @@ namespace App\Services;
 final class DashboardPermissions
 {
     private const SHIPPING = ['post', 'tipax', 'rail'];
-    private const SERVICES = ['post'=>'پست', 'tipax'=>'تیپاکس', 'rail'=>'قطاربار', 'woo'=>'ووکامرس'];
+    private const SERVICES = ['post'=>'پست', 'tipax'=>'تیپاکس', 'rail'=>'قطاربار', 'woo'=>'ووکامرس', 'mixin'=>'میکسین'];
 
     public function __construct(private array $granted = [], private bool $full = false)
     {
@@ -34,7 +34,7 @@ final class DashboardPermissions
         return match ($permission) {
             'postal' => (bool) array_filter(self::SHIPPING, fn ($service) => $this->allows('view.'.$service)),
             'wallet' => $this->allows('view.wallet') && $this->allows('view.post'),
-            'settings' => $this->allows('postal') || $this->allows('view.woo') || $this->allows('users'),
+            'settings' => $this->allows('postal') || $this->allows('view.woo') || $this->allows('view.mixin') || $this->allows('users'),
             'users' => $this->allows('user.create') || $this->allows('user.edit') || $this->allows('user.delete'),
             default => $this->full || in_array($permission, $this->granted, true),
         };

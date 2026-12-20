@@ -2,7 +2,7 @@
 @php($access = \App\Http\Middleware\DashboardAccess::permissions(request()))
 @push('head')
 @if($access->tester())
-<script type="module" src="{{ asset('app.js') }}?v=6"></script>
+<script type="module" src="{{ asset('app.js') }}?v=7"></script>
 @endif
 @endpush
 @section('content')

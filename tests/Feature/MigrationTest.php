@@ -96,6 +96,40 @@ final class MigrationTest extends TestCase
         }
     }
 
+    public function test_mixin_lists_and_creates_orders_with_the_documented_authorization(): void
+    {
+        config(['tapin.creator_password'=>'']);
+        $fixture = new class extends UpstreamClient {
+            public array $calls = [];
+            public function upstream(string $url, int $deadline, string $method = 'GET', ?string $auth = null, ?string $body = null): array
+            {
+                $this->calls[] = [$url, $method, $auth, $body];
+                return ['status'=>200, 'body'=>match (count($this->calls)) {
+                    1 => '{"data":[{"id":21}],"pagination":{"has_next":true}}',
+                    2 => '{"header":{"id":21},"cart":{"items":[{"product_name":"Sample"}]}}',
+                    default => '{"status":"success","data":{"id":42}}',
+                }];
+            }
+        };
+        $this->app->instance(UpstreamClient::class, $fixture);
+        $input = ['values'=>['site'=>'https://mixin.example.com', 'token'=>'fixture-token']];
+        $this->postJson('/api/mixin/run', $input + ['page'=>2])->assertOk()->assertJsonPath('data.0.id', 21);
+        $this->postJson('/api/mixin/order-detail', $input + ['orderId'=>21])->assertOk()
+            ->assertJsonPath('cart.items.0.product_name', 'Sample');
+        $order = ['first_name'=>'نمونه','last_name'=>'آزمایشی','province'=>'تهران','city'=>'تهران',
+            'address'=>'آدرس نمونه','postcode'=>'0123456789','phone'=>'09120000000','shipping_title'=>'پست',
+            'shipping_price'=>10000,'items'=>[['product_id'=>7,'quantity'=>2,'price'=>50000]]];
+        $this->postJson('/api/mixin/create-orders', $input + ['order'=>$order])->assertOk()->assertJsonPath('data.id', 42);
+        self::assertSame('https://mixin.example.com/api/v4/orders/?page=2&page_size=50&ordering=-id', $fixture->calls[0][0]);
+        self::assertSame('https://mixin.example.com/api/v4/orders/21/', $fixture->calls[1][0]);
+        self::assertSame(['https://mixin.example.com/api/v4/orders/', 'POST', 'Api-Key fixture-token'],
+            array_slice($fixture->calls[2], 0, 3));
+        self::assertSame($order, json_decode($fixture->calls[2][3], true));
+
+        $this->postJson('/mixin/export', ['orders'=>[['number'=>'21','items'=>[['name'=>'Sample']]]]])
+            ->assertOk()->assertDownload('mixin-orders.xlsx');
+    }
+
     private function fixture(): UpstreamClient
     {
         $fixture = new class extends UpstreamClient {

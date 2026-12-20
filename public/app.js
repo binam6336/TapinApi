@@ -1,14 +1,15 @@
 const section = document.body.dataset.section;
-const catalog = section === 'settings' ? null
+const catalog = section !== 'postal' ? null
   : await fetch(new URL('./catalog.json', import.meta.url)).then(response => response.json());
 
 const services = {
+  mixin: { title: 'میکسین', description: 'سفارش‌های فروشگاه را دریافت، بررسی و ثبت کنید.', icon: 'M', color: '#91d9c4', fields: ['site', 'token'] },
   woo: { title: 'ووکامرس', description: 'سطح دسترسی کلید فروشگاه را بررسی کنید و آخرین سفارش‌ها را ببینید.', icon: 'W', color: '#bda9ff', fields: ['site', 'key', 'secret'] },
   post: { title: 'پست', description: 'درخواست‌های فروشگاه، سفارش، رهگیری و چاپ را بررسی کنید.', graphic: 'post.svg', color: '#f2c879', fields: ['auth', 'shop_id', 'order_id', 'order_uuid', 'task_id'] },
   tipax: { title: 'تیپاکس', description: 'استعلام قیمت، سفارش‌ها و وضعیت مرسوله‌های تیپاکس را بررسی کنید.', graphic: 'tipax.svg', color: '#f5a99e', fields: ['auth', 'shop_id', 'order_uuid', 'hash'] },
   rail: { title: 'قطاربار', description: 'وب‌سرویس‌های سفارش و رهگیری قطاربار را بررسی کنید.', graphic: 'rail.svg', color: '#89ddcd', fields: ['auth', 'shop_id', 'order_uuid', 'hash'] }
 };
-const labels = { site: 'آدرس فروشگاه', key: 'کلید دسترسی', secret: 'رمز کلید', auth: 'توکن Authorization',
+const labels = { token: 'توکن میکسین', site: 'آدرس فروشگاه', key: 'کلید دسترسی', secret: 'رمز کلید', auth: 'توکن Authorization',
   shop_id: 'شناسه فروشگاه · shop_id', order_id: 'شناسه سفارش · order_id', order_uuid: 'شناسه سفارش · order_uuid',
   task_id: 'شناسه کار · task_id', hash: 'شناسه چاپ · hash' };
 const placeholders = { site: 'https://shop.example.com', key: 'ck_…', secret: 'cs_…', auth: 'jwt …' };
@@ -257,7 +258,7 @@ function connectionEditor(service, onSave, onTemporary, onRemove) {
   Object.assign(name, { maxLength: 80, placeholder: 'برای نمونه، فروشگاه اصلی' });
   const nameField = field('نام اتصال برای ذخیره', name);
   fields.append(nameField);
-  const secrets = new Set(['auth', 'key', 'secret', 'hash']);
+  const secrets = new Set(['auth', 'key', 'secret', 'hash', 'token']);
   const inputs = {};
   for (const key of services[service].fields) {
     const input = node('input');
@@ -822,6 +823,27 @@ function wooOrderForm(connection) {
   return { dialog, open };
 }
 
+async function downloadOrders(service, orders) {
+  const response = await fetch(new URL('./' + service + '/export', import.meta.url), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json', Accept: 'application/json',
+      'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+    },
+    body: JSON.stringify({ orders })
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    throw new Error(error?.error || error?.message || 'آماده‌سازی فایل اکسل انجام نشد.');
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = node('a');
+  link.href = url;
+  link.download = service + '-orders.xlsx';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function wooView(view) {
   const idle = 'پس از اتصال، سفارش‌ها اینجا نمایش داده می‌شوند.';
   const scopePanel = node('section', '', 'panel scope-panel');
@@ -839,24 +861,7 @@ function wooView(view) {
     if (!receivedOrders.length) return;
     exportOrders.disabled = true;
     try {
-      const response = await fetch(new URL('./woocommerce/export', import.meta.url), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json', Accept: 'application/json',
-          'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-        },
-        body: JSON.stringify({ orders: receivedOrders })
-      });
-      if (!response.ok) {
-        const error = await response.json().catch(() => null);
-        throw new Error(error?.error || error?.message || 'آماده‌سازی فایل اکسل انجام نشد.');
-      }
-      const url = URL.createObjectURL(await response.blob());
-      const link = node('a');
-      link.href = url;
-      link.download = 'woocommerce-orders.xlsx';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await downloadOrders('woocommerce', receivedOrders);
     } catch (error) {
       report(orderStatus, error.message, 'error');
     } finally {
@@ -982,6 +987,243 @@ function wooView(view) {
   connection.actions.prepend(limitField, run);
   connection.form.addEventListener('submit', () => run.click());
   view.append(connection.panel, scopePanel, orderPanel, dialog, orderCreation.dialog);
+  return connection;
+}
+
+function mixinOrderForm(connection, onCreated) {
+  const dialog = node('dialog', '', 'woo-create');
+  dialog.setAttribute('aria-label', 'ثبت سفارش میکسین');
+  const header = node('div', '', 'topline');
+  const close = button('بستن', () => dialog.close());
+  header.append(node('h2', 'ثبت سفارش میکسین'), close);
+  const form = node('form');
+  const controls = node('fieldset', '', 'fields');
+  const values = {};
+  const message = status();
+  const response = responseViewer('پاسخ ثبت سفارش میکسین (JSON)');
+  response.panel.hidden = true;
+
+  function input(label, type = 'text', required = true) {
+    const element = node('input');
+    Object.assign(element, {type, required});
+    if (type === 'number') Object.assign(element, { min: '0', step: '1', dir: 'ltr' });
+    return [field(label, element), element];
+  }
+
+  for (const [key, label] of Object.entries({
+    first_name:'نام', last_name:'نام خانوادگی', province:'استان', city:'شهر', address:'آدرس',
+    postcode:'کد پستی', phone:'تلفن', shipping_title:'روش ارسال', shipping_price:'هزینه ارسال (تومان)', note:'یادداشت'
+  })) {
+    const [wrapper, element] = input(label, key === 'shipping_price' ? 'number' : 'text', key !== 'note');
+    if (key === 'shipping_price') element.defaultValue = '0';
+    controls.append(wrapper);
+    values[key] = element;
+  }
+
+  const items = node('div', '', 'full');
+  const itemControls = new Map();
+  function addItem() {
+    const row = node('fieldset', '', 'fields');
+    const inputs = {};
+    row.append(node('legend', 'قلم سفارش'));
+    for (const [key, label, type, required] of [
+      ['product_id','شناسه محصول','text',true], ['variation_id','شناسه تنوع','text',false],
+      ['quantity','تعداد','number',true], ['price','قیمت واحد (تومان)','number',true],
+      ['discounted_price','قیمت با تخفیف (تومان)','number',false]
+    ]) {
+      const [wrapper, element] = input(label, type, required);
+      if (key === 'quantity') Object.assign(element, {min:'1', defaultValue:'1'});
+      row.append(wrapper);
+      inputs[key] = element;
+    }
+    row.append(button('حذف قلم', () => {
+      if (itemControls.size === 1) return;
+      itemControls.delete(row);
+      row.remove();
+    }));
+    items.append(row);
+    itemControls.set(row, inputs);
+  }
+  addItem();
+  const actions = node('div', '', 'actions full');
+  const save = node('button', 'ثبت سفارش', 'primary');
+  save.type = 'submit';
+  actions.append(button('افزودن قلم', addItem), save);
+  controls.append(items, actions);
+  form.append(controls);
+  dialog.append(header, form, message, response.panel);
+  let target;
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (controls.disabled || !window.confirm('سفارش در فروشگاه میکسین ثبت شود؟')) return;
+    const read = inputs => Object.fromEntries(Object.entries(inputs)
+      .filter(([, element]) => element.value !== '')
+      .map(([key, element]) => [key, element.type === 'number' ? element.valueAsNumber : element.value.trim()]));
+    const order = { ...read(values), items: Array.from(itemControls.values(), read) };
+    controls.disabled = close.disabled = true;
+    response.panel.hidden = true;
+    report(message, 'در حال ثبت سفارش…');
+    try {
+      const result = await sendTest('mixin', 'create-orders', { ...target, order }, requestTimeout);
+      response.update(JSON.stringify(result, null, 2));
+      response.panel.hidden = false;
+      report(message, 'سفارش ' + result.data.id + ' ثبت شد.', 'ok');
+      form.reset();
+      items.replaceChildren();
+      itemControls.clear();
+      addItem();
+      onCreated();
+    } catch (error) {
+      if (error.responseBody) {
+        response.update(error.responseBody);
+        response.panel.hidden = false;
+      }
+      report(message, error.status === 504 ? error.message + ' پیش از ارسال مجدد، سفارش‌های فروشگاه را بررسی کنید.' : error.message, 'error');
+    } finally { controls.disabled = close.disabled = false; }
+  });
+  const open = button('افزودن سفارش', () => {
+    if (!connection.form.reportValidity()) return;
+    target = connection.payload();
+    response.panel.hidden = true;
+    report(message, '');
+    dialog.showModal();
+  }, 'secondary');
+  return {dialog, open};
+}
+
+function mixinView(view) {
+  const panel = node('section', '', 'panel full');
+  const title = node('div', '', 'topline');
+  const message = status('برای مشاهدهٔ سفارش‌ها، اتصال میکسین را انتخاب کنید.');
+  const orders = node('div', '', 'orders');
+  const response = responseViewer('پاسخ میکسین (JSON)');
+  const received = new Map();
+  let nextPage = 1;
+  let loading = false;
+  let requestedAll = false;
+  const connection = connectionPanel('mixin', reset);
+  const create = mixinOrderForm(connection, () => { reset(); void load(); });
+  const loadButton = button('دریافت سفارش‌ها', () => { reset(); void load(); }, 'primary');
+  const all = button('دریافت همهٔ سفارش‌ها', () => {
+    if (loading) {
+      requestedAll = false;
+      all.disabled = true;
+      return;
+    }
+    reset();
+    void load(true);
+  });
+  const more = button('دریافت سفارش‌های بیشتر', () => void load());
+  const exportButton = button('دانلود اکسل سفارش‌ها', async () => {
+    exportButton.disabled = true;
+    try {
+      await downloadOrders('mixin', Array.from(received.values(), exportRow));
+    } catch (error) {
+      report(message, error.message, 'error');
+    } finally { exportButton.disabled = false; }
+  }, 'secondary');
+
+  function reset() {
+    received.clear();
+    nextPage = 1;
+    orders.replaceChildren();
+    response.panel.hidden = more.hidden = exportButton.hidden = true;
+    report(message, '');
+  }
+  function exportRow(order) {
+    return {
+      number: order.order_id ?? order.id, status: order.status_display ?? order.status, date: order.creation_date,
+      payment: order.payment_method_display, payment_status: order.payment_status_display, name: order.customer_name,
+      phone: order.customer_phone, shipping_name: [order.shipping_first_name, order.shipping_last_name].filter(Boolean).join(' '),
+      shipping_address: [order.shipping_province, order.shipping_city, order.shipping_address, order.shipping_zip_code].filter(Boolean).join('، '),
+      shipping_method: order.shipping_method_name, tracking_code: order.shipping_tracking_code, total: order.final_price, currency: 'IRR',
+      items: (order.items ?? []).map(item => ({ name:item.product_name, product_id:item.product_id, variation_id:item.variant_id,
+        quantity:item.quantity, total:item.total_price }))
+    };
+  }
+  function entry(order, target) {
+    const row = orderRow(exportRow(order));
+    const details = responseViewer('جزئیات سفارش میکسین (JSON)');
+    details.update(JSON.stringify(order, null, 2));
+    const notice = status();
+    const id = order.order_id ?? order.id;
+    const loadDetails = button('دریافت جزئیات کامل', async () => {
+      loadDetails.disabled = true;
+      report(notice, 'در حال دریافت جزئیات…');
+      try {
+        const data = await sendTest('mixin', 'order-detail', { ...target, orderId: id }, requestTimeout);
+        const info = facts([
+          ['وضعیت', data.header?.status_display], ['پرداخت', data.payment?.payment_status_display],
+          ['مشتری', data.customer?.full_name], ['تلفن', data.customer?.phone_number], ['ایمیل', data.customer?.email],
+          ['روش ارسال', data.shipping?.method_name], ['آدرس', data.shipping?.address],
+          ['کد رهگیری', data.shipping?.tracking_code], ['مبلغ نهایی (ریال)', data.cart?.final_price],
+          ['تعداد اقلام', data.cart?.total_quantity]
+        ]);
+        notice.after(info);
+        details.update(JSON.stringify(data, null, 2));
+        report(notice, '');
+        loadDetails.hidden = true;
+      } catch (error) {
+        if (error.responseBody) details.update(error.responseBody);
+        report(notice, error.message, 'error');
+        loadDetails.disabled = false;
+      }
+    });
+    loadDetails.hidden = !Number.isSafeInteger(id) || id < 1;
+    row.append(loadDetails, notice, details.panel);
+    return row;
+  }
+
+  async function load(allPages = false) {
+    if (loading || !connection.form.reportValidity()) return;
+    loading = true;
+    requestedAll = allPages;
+    all.disabled = !allPages;
+    if (allPages) all.textContent = 'توقف دریافت';
+    loadButton.disabled = more.disabled = true;
+    await connection.busy(async () => {
+      const target = connection.payload();
+      report(message, 'در حال دریافت سفارش‌ها…');
+      try {
+        do {
+          const result = await sendTest('mixin', 'run', { ...target, page: nextPage }, requestTimeout);
+          const countBefore = received.size;
+          for (const order of result.data) {
+            if (received.has(order.id)) continue;
+            received.set(order.id, order);
+            orders.append(entry(order, target));
+          }
+          nextPage++;
+          more.hidden = !result.pagination.has_next;
+          exportButton.hidden = !received.size;
+          response.update(JSON.stringify(result, null, 2));
+          response.panel.hidden = false;
+          report(message, received.size ? number.format(received.size) + ' سفارش دریافت شد.' : 'سفارشی پیدا نشد.');
+          if (requestedAll && !more.hidden && received.size === countBefore) {
+            report(message, 'میکسین سفارش تازه‌ای در صفحهٔ بعد برنگرداند. دریافت متوقف شد.', 'error');
+            break;
+          }
+        } while (requestedAll && !more.hidden);
+      } catch (error) {
+        if (error.responseBody) {
+          response.update(error.responseBody);
+          response.panel.hidden = false;
+        }
+        report(message, error.message, 'error');
+      }
+    });
+    loading = requestedAll = loadButton.disabled = more.disabled = all.disabled = false;
+    all.textContent = 'دریافت همهٔ سفارش‌ها';
+  }
+
+  response.panel.hidden = more.hidden = exportButton.hidden = true;
+  title.append(node('h2', 'سفارش‌های میکسین'), all, create.open, exportButton);
+  panel.append(title, message, orders, more, response.panel);
+  loadButton.disabled = all.disabled = create.open.disabled = true;
+  void connection.ready.then(() => { loadButton.disabled = all.disabled = create.open.disabled = false; });
+  connection.actions.prepend(loadButton);
+  connection.form.addEventListener('submit', () => loadButton.click());
+  view.append(connection.panel, panel, create.dialog);
   return connection;
 }
 
@@ -1433,7 +1675,8 @@ async function initializeSettings() {
     heading.append(node('span', number.format(result.value.length), 'badge'));
     if (!result.value.length) group.append(node('p', 'اتصال ذخیره‌شده‌ای وجود ندارد.', 'muted'));
     for (const profile of result.value) {
-      const destination = new URL(service === 'woo' ? document.body.dataset.woocommerce : document.body.dataset.postal);
+      const destination = new URL(service === 'mixin' ? document.body.dataset.mixin
+        : service === 'woo' ? document.body.dataset.woocommerce : document.body.dataset.postal);
       destination.searchParams.set('profile', String(profile.id));
       destination.hash = service;
       const link = node('a', profile.name, 'button secondary directory-profile');
@@ -1446,7 +1689,7 @@ async function initializeSettings() {
 
 function initializeTester() {
   const views = new Map();
-  const activeServices = (section === 'woocommerce' ? ['woo'] : ['post', 'tipax', 'rail'])
+  const activeServices = (section === 'mixin' ? ['mixin'] : section === 'woocommerce' ? ['woo'] : ['post', 'tipax', 'rail'])
     .filter(service => Object.hasOwn(servicePermissions, service));
   const nav = byId('nav');
   function show(service) {
@@ -1461,7 +1704,7 @@ function initializeTester() {
     byId('hero-icon').replaceChildren(serviceIcon(config, 'hero-service-icon'));
     if (!views.has(service)) {
       const content = node('div', '', 'workspace');
-      const connection = service === 'woo' ? wooView(content) : shippingView(service, content);
+      const connection = service === 'mixin' ? mixinView(content) : service === 'woo' ? wooView(content) : shippingView(service, content);
       views.set(service, { content, connection });
     }
     const current = byId('workspace');

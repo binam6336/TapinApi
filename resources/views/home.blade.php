@@ -32,7 +32,7 @@
     @endforeach
   @endforeach
 </div>
-@if(!$homeAccess->allows('postal') && !$homeAccess->allows('view.woo') && !$homeAccess->allows('view.financial') && !$homeAccess->allows('wallet') && !$homeAccess->allows('settings'))
+@if(!$homeAccess->allows('postal') && !$homeAccess->allows('view.woo') && !$homeAccess->allows('view.mixin') && !$homeAccess->allows('view.financial') && !$homeAccess->allows('wallet') && !$homeAccess->allows('settings'))
   <p class="panel muted">برای این حساب هنوز دسترسی‌ای تعریف نشده است.</p>
 @endif
 @endsection
