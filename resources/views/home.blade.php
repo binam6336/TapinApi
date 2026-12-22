@@ -1,6 +1,6 @@
 @extends('layouts.dashboard', ['section' => 'home', 'title' => 'داشبورد'])
 @push('head')
-<script src="{{ asset('dashboard-motion.js') }}?v=4" defer></script>
+<script src="{{ asset('dashboard-motion.js') }}?v=5" defer></script>
 @endpush
 @section('content')
 @php

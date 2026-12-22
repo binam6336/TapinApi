@@ -850,8 +850,9 @@ body:has(.mode-toggle input:checked) .profile-card-face { background: linear-gra
 }
 @media (prefers-reduced-motion: no-preference) {
   .home-card {
-    transform: translateY(var(--card-lift, 0px)) perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
-    transition: transform 230ms, box-shadow 300ms, border-color 300ms;
+    translate: 0 var(--card-lift, 0px);
+    transform: perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: translate 260ms ease-out, box-shadow 300ms, border-color 300ms;
   }
   .home-card .card-arrow { transition: transform 200ms, color 200ms, border-color 200ms; }
   .profile-card-face { transition: transform 190ms, border-color 190ms; }
