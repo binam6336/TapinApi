@@ -137,7 +137,11 @@ final class MigrationTest extends TestCase
             public function upstream(string $url, int $deadline, string $method = 'GET', ?string $auth = null, ?string $body = null): array
             {
                 $this->calls[] = compact('url', 'method', 'auth', 'body');
-                $result = str_contains($url, '/orders?') ? [['id' => 12, 'number' => 'W12', 'status' => 'completed']]
+                $result = str_contains($url, '/orders?') ? [[
+                    'id' => 12, 'number' => 'W12', 'status' => 'completed',
+                    'billing' => ['city' => 'تهران', 'state' => 'THR'],
+                    'shipping' => ['city' => 'کرج', 'state' => 'ABZ'],
+                ], ['id' => 13]]
                     : (str_contains($url, '/orders/batch') ? [] : ['entries' => ['list' => [['id' => 99]]]]);
                 return ['status' => 200, 'body' => json_encode($result, JSON_THROW_ON_ERROR)];
             }
@@ -162,7 +166,12 @@ final class MigrationTest extends TestCase
         }
         $this->postJson('/api/woo/run', ['limit' => 2, 'values' => [
             'site' => 'https://store.example.com/install', 'key' => 'ck_fixture', 'secret' => 'cs_fixture',
-        ]])->assertOk()->assertJsonPath('scope', 'write')->assertJsonPath('orders.0.number', 'W12');
+        ]])->assertOk()->assertJsonPath('scope', 'write')->assertJsonPath('orders.0.number', 'W12')
+            ->assertJsonPath('orders.0.billing_city', 'تهران')
+            ->assertJsonPath('orders.0.billing_state', 'THR')
+            ->assertJsonPath('orders.0.shipping_city', 'کرج')
+            ->assertJsonPath('orders.0.shipping_state', 'ABZ')
+            ->assertJsonPath('orders.1.shipping_city', null);
         self::assertSame('https://store.example.com/install/wp-json/wc/v3/orders?per_page=2', $fixture->calls[3]['url']);
         self::assertSame('Basic ' . base64_encode('ck_fixture:cs_fixture'), $fixture->calls[3]['auth']);
         self::assertSame('{"create":[],"update":[],"delete":[]}', $fixture->calls[4]['body']);

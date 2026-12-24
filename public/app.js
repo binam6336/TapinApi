@@ -541,16 +541,22 @@ const orderStatuses = {
   processing: 'در حال انجام', completed: 'تکمیل‌شده', pending: 'در انتظار پرداخت', cancelled: 'لغوشده',
   'on-hold': 'در انتظار بررسی', refunded: 'مستردشده', failed: 'ناموفق'
 };
-function orderRow(order) {
+function orderRow(order, showBilling = true) {
   const entry = node('details');
   const summary = node('summary', 'سفارش ' + order.number + ' ');
   summary.append(node('span', orderStatuses[order.status] ?? order.status ?? '—', 'badge'));
   const date = new Date(order.date ?? '');
+  const locations = [
+    ['شهر ارسال', order.shipping_city || null], ['استان ارسال', order.shipping_state || null]
+  ];
+  if (showBilling) locations.unshift(
+    ['شهر صورتحساب', order.billing_city || null], ['استان صورتحساب', order.billing_state || null]
+  );
   entry.append(summary, facts([
     ['مشتری', order.name || '—'],
     ['مبلغ', order.total == null ? null : number.format(Number(order.total)) + ' ' + (order.currency ?? '')],
     ['تاریخ', Number.isNaN(+date) ? null : date.toLocaleString('fa-IR')],
-    ['ایمیل', order.email], ['تلفن', order.phone], ['روش پرداخت', order.payment]
+    ['ایمیل', order.email], ['تلفن', order.phone], ['روش پرداخت', order.payment], ...locations
   ]));
   return entry;
 }
@@ -962,7 +968,7 @@ function wooView(view) {
           : 'دسترسی کلید برای ' + result.host + ' بررسی شد.');
         count.textContent = number.format(result.orders.length) + ' سفارش';
         report(orderStatus, result.orders.length ? 'برای دیدن جزئیات، سفارش را باز کنید.' : 'سفارشی پیدا نشد.');
-        orders.replaceChildren(...result.orders.map(orderRow));
+        orders.replaceChildren(...result.orders.map(order => orderRow(order)));
         receivedOrders = result.orders;
         exportOrders.hidden = !receivedOrders.length;
         ordersResponse.update(JSON.stringify(result, null, 2));
@@ -1142,6 +1148,7 @@ function mixinView(view) {
       number: order.order_id ?? order.id, status: order.status_display ?? order.status, date: order.creation_date,
       payment: order.payment_method_display, payment_status: order.payment_status_display, name: order.customer_name,
       phone: order.customer_phone, shipping_name: [order.shipping_first_name, order.shipping_last_name].filter(Boolean).join(' '),
+      shipping_city: order.shipping_city, shipping_state: order.shipping_province,
       shipping_address: [order.shipping_province, order.shipping_city, order.shipping_address, order.shipping_zip_code].filter(Boolean).join('، '),
       shipping_method: order.shipping_method_name, tracking_code: order.shipping_tracking_code, total: order.final_price, currency: 'IRR',
       items: (order.items ?? []).map(item => ({ name:item.product_name, product_id:item.product_id, variation_id:item.variant_id,
@@ -1149,7 +1156,7 @@ function mixinView(view) {
     };
   }
   function entry(order, target) {
-    const row = orderRow(exportRow(order));
+    const row = orderRow(exportRow(order), false);
     const details = responseViewer('جزئیات سفارش میکسین (JSON)');
     details.update(JSON.stringify(order, null, 2));
     const notice = status();
@@ -1163,6 +1170,7 @@ function mixinView(view) {
           ['وضعیت', data.header?.status_display], ['پرداخت', data.payment?.payment_status_display],
           ['مشتری', data.customer?.full_name], ['تلفن', data.customer?.phone_number], ['ایمیل', data.customer?.email],
           ['روش ارسال', data.shipping?.method_name], ['آدرس', data.shipping?.address],
+          ['شهر ارسال', data.shipping?.city], ['استان ارسال', data.shipping?.province],
           ['کد رهگیری', data.shipping?.tracking_code], ['مبلغ نهایی (ریال)', data.cart?.final_price],
           ['تعداد اقلام', data.cart?.total_quantity]
         ]);
