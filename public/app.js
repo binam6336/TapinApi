@@ -541,6 +541,84 @@ const orderStatuses = {
   processing: 'در حال انجام', completed: 'تکمیل‌شده', pending: 'در انتظار پرداخت', cancelled: 'لغوشده',
   'on-hold': 'در انتظار بررسی', refunded: 'مستردشده', failed: 'ناموفق'
 };
+function orderFilters(orders) {
+  const panel = node('fieldset', '', 'order-filters');
+  panel.append(node('legend', 'فیلتر سفارش‌های دریافت‌شده'));
+  const search = node('input');
+  search.type = 'search';
+  search.placeholder = 'شماره، مشتری، تلفن، ایمیل یا محصول';
+  const state = node('select');
+  const location = node('select');
+  const payment = node('select');
+  const count = status();
+  const controls = node('div', '', 'fields');
+  const rows = new Map();
+  const normalize = value => String(value ?? '').toLowerCase()
+    .replace(/[۰-۹٠-٩]/g, digit => String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10))
+    .replace(/ي/g, 'ی').replace(/ك/g, 'ک').trim();
+
+  function apply() {
+    const terms = normalize(search.value).split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const [row, data] of rows) {
+      row.hidden = !(terms.every(term => data.text.includes(term))
+        && (!state.value || data.state === state.value)
+        && (!location.value || data.locations.includes(location.value))
+        && (!payment.value || data.payment === payment.value));
+      if (!row.hidden) shown++;
+    }
+    report(count, rows.size ? (shown ? number.format(shown) + ' از ' + number.format(rows.size) + ' سفارش'
+      : 'هیچ سفارشی با این فیلترها مطابقت ندارد.') : '');
+  }
+
+  function buildOptions(select, values, placeholder) {
+    const previous = select.value;
+    select.replaceChildren(new Option(placeholder, ''), ...[...new Set(values.filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'fa')).map(value => new Option(value, value)));
+    select.value = [...select.options].some(option => option.value === previous) ? previous : '';
+  }
+
+  controls.append(field('جست‌وجو', search), field('وضعیت سفارش', state),
+    field('شهر یا استان', location), field('روش پرداخت', payment));
+  const clear = button('پاک کردن فیلترها', () => {
+    search.value = state.value = location.value = payment.value = '';
+    apply();
+  }, 'secondary');
+  panel.append(controls, clear, count);
+  panel.addEventListener('input', apply);
+  panel.hidden = true;
+
+  return {
+    panel,
+    append(row, order) {
+      const locations = [order.billing_city, order.billing_state, order.shipping_city, order.shipping_state].filter(Boolean);
+      rows.set(row, {
+        state: orderStatuses[order.status] ?? order.status,
+        locations,
+        payment: order.payment,
+        text: normalize([order.number, order.name, order.shipping_name, order.phone, order.email,
+          order.tracking_code, order.billing_address, order.shipping_address,
+          ...locations, ...(order.items ?? []).flatMap(item => [item.name, item.sku])].join(' '))
+      });
+      orders.append(row);
+    },
+    refresh() {
+      const data = [...rows.values()];
+      buildOptions(state, data.map(order => order.state), 'همه وضعیت‌ها');
+      buildOptions(location, data.flatMap(order => order.locations), 'همه شهرها و استان‌ها');
+      buildOptions(payment, data.map(order => order.payment), 'همه روش‌ها');
+      panel.hidden = !rows.size;
+      apply();
+    },
+    reset() {
+      rows.clear();
+      orders.replaceChildren();
+      search.value = state.value = location.value = payment.value = '';
+      panel.hidden = true;
+    }
+  };
+}
+
 function orderRow(order, showBilling = true) {
   const entry = node('details');
   const summary = node('summary', 'سفارش ' + order.number + ' ');
@@ -867,6 +945,7 @@ function wooView(view) {
   const count = node('span', '—', 'badge');
   const orderStatus = status(idle);
   const orders = node('div', '', 'orders');
+  const filters = orderFilters(orders);
   const ordersResponse = responseViewer('پاسخ ووکامرس (JSON)');
   ordersResponse.panel.hidden = true;
   let receivedOrders = [];
@@ -883,7 +962,7 @@ function wooView(view) {
   }, 'secondary');
   exportOrders.hidden = true;
   orderHead.append(node('h2', 'آخرین سفارش‌ها'), count);
-  orderPanel.append(orderHead, orderStatus, orders, ordersResponse.panel);
+  orderPanel.append(orderHead, orderStatus, filters.panel, orders, ordersResponse.panel);
   const dialog = node('dialog');
   dialog.setAttribute('aria-label', 'جزئیات فروشگاه');
   const detailsStatus = status();
@@ -943,7 +1022,7 @@ function wooView(view) {
     report(note, 'نتیجه بررسی دسترسی اینجا نمایش داده می‌شود.');
     count.textContent = '—';
     report(orderStatus, idle);
-    orders.replaceChildren();
+    filters.reset();
     ordersResponse.update('');
     ordersResponse.panel.hidden = true;
   }
@@ -968,7 +1047,8 @@ function wooView(view) {
           : 'دسترسی کلید برای ' + result.host + ' بررسی شد.');
         count.textContent = number.format(result.orders.length) + ' سفارش';
         report(orderStatus, result.orders.length ? 'برای دیدن جزئیات، سفارش را باز کنید.' : 'سفارشی پیدا نشد.');
-        orders.replaceChildren(...result.orders.map(order => orderRow(order)));
+        for (const order of result.orders) filters.append(orderRow(order), order);
+        filters.refresh();
         receivedOrders = result.orders;
         exportOrders.hidden = !receivedOrders.length;
         ordersResponse.update(JSON.stringify(result, null, 2));
@@ -1109,6 +1189,7 @@ function mixinView(view) {
   const title = node('div', '', 'topline');
   const message = status('برای مشاهدهٔ سفارش‌ها، اتصال میکسین را انتخاب کنید.');
   const orders = node('div', '', 'orders');
+  const filters = orderFilters(orders);
   const response = responseViewer('پاسخ میکسین (JSON)');
   const received = new Map();
   let nextPage = 1;
@@ -1139,7 +1220,7 @@ function mixinView(view) {
   function reset() {
     received.clear();
     nextPage = 1;
-    orders.replaceChildren();
+    filters.reset();
     response.panel.hidden = more.hidden = exportButton.hidden = true;
     report(message, '');
   }
@@ -1206,8 +1287,9 @@ function mixinView(view) {
           for (const order of result.data) {
             if (received.has(order.id)) continue;
             received.set(order.id, order);
-            orders.append(entry(order, target));
+            filters.append(entry(order, target), exportRow(order));
           }
+          filters.refresh();
           nextPage++;
           more.hidden = !result.pagination.has_next;
           exportButton.hidden = !received.size;
@@ -1233,7 +1315,7 @@ function mixinView(view) {
 
   response.panel.hidden = more.hidden = exportButton.hidden = true;
   title.append(node('h2', 'سفارش‌های میکسین'), all, create.open, exportButton);
-  panel.append(title, message, orders, more, response.panel);
+  panel.append(title, message, filters.panel, orders, more, response.panel);
   loadButton.disabled = all.disabled = create.open.disabled = true;
   void connection.ready.then(() => { loadButton.disabled = all.disabled = create.open.disabled = false; });
   connection.actions.prepend(loadButton);

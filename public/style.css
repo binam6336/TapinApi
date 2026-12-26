@@ -882,3 +882,14 @@ body:has(.mode-toggle input:checked) .profile-card-face { background: linear-gra
   .home-hero .orbit-inner { width: 93px; }
   .home-hero .art-node { width: 22px; border-radius: 7px; }
 }
+
+.order-filters {
+  min-width: 0;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--input);
+}
+.order-filters legend { padding-inline: 5px; }
+.order-filters button { margin-block-start: 10px; }
